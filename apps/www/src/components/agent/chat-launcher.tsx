@@ -9,7 +9,7 @@ import { DockMode } from "@chia/ui/dock";
 import { useChatDockStore } from "@/stores/chat-dock/store";
 import { useSettingsStore } from "@/stores/settings/store";
 
-/** The header's way into Gloss; it toggles the same dock as Mod+I. */
+/** The header's way into Fuchikoma; it toggles the same dock as Mod+I. */
 export const ChatLauncher = () => {
   const t = useTranslations("chbot");
   const aiEnabled = useSettingsStore((state) => state.aiEnabled);

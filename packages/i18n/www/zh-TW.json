@@ -212,29 +212,29 @@
     "loading": "載入中..."
   },
   "chbot": {
-    "title": "Gloss",
-    "open": "開啟 Gloss",
-    "maximize": "放大 Gloss",
-    "restore": "還原 Gloss",
-    "close": "關閉 Gloss",
+    "title": "Fuchikoma",
+    "open": "開啟 Fuchikoma",
+    "maximize": "放大 Fuchikoma",
+    "restore": "還原 Fuchikoma",
+    "close": "關閉 Fuchikoma",
     "collapse": "收合對話",
-    "resize": "調整 Gloss 寬度",
-    "emptyTitle": "問問 Gloss",
+    "resize": "調整 Fuchikoma 寬度",
+    "emptyTitle": "問問 Fuchikoma",
     "emptyDescription": "我可以搜尋並閱讀已發佈的文章，幫你找到對的那一篇。用任何語言提問都可以。",
     "suggestions": {
       "latest": "最近發佈了哪些文章？",
       "topics": "這個部落格涵蓋哪些主題？",
       "find": "有哪些文章談到 Next.js？"
     },
-    "placeholder": "問問 Gloss…",
+    "placeholder": "問問 Fuchikoma…",
     "signingIn": "正在準備你的工作階段…",
-    "loadFailed": "Gloss 無法啟動。",
+    "loadFailed": "Fuchikoma 無法啟動。",
     "retry": "再試一次",
     "usage": "本週免費額度已使用 {percent}%",
     "usageReset": "{time} 重置",
     "comingSoon": {
       "badge": "即將開放",
-      "title": "Gloss 快準備好了",
+      "title": "Fuchikoma 快準備好了",
       "description": "以下是它將能為你做的事。",
       "features": {
         "search": "依主題或關鍵字搜尋已發佈的文章",
@@ -247,7 +247,7 @@
     },
     "signInRequired": {
       "title": "登入後繼續",
-      "description": "Gloss 目前只開放給已登入的讀者。完成驗證後選擇登入方式。"
+      "description": "Fuchikoma 目前只開放給已登入的讀者。完成驗證後選擇登入方式。"
     },
     "account": {
       "signIn": "登入",
@@ -292,7 +292,7 @@
     },
     "humanCheck": {
       "title": "先做個小驗證",
-      "description": "確認你不是機器人，接下來一週 Gloss 就是你的了。",
+      "description": "確認你不是機器人，接下來一週 Fuchikoma 就是你的了。",
       "starting": "正在建立你的工作階段…",
       "failed": "驗證沒有通過，請再試一次。"
     },

@@ -212,29 +212,29 @@
     "loading": "Loading..."
   },
   "chbot": {
-    "title": "Gloss",
-    "open": "Open Gloss",
-    "maximize": "Maximize Gloss",
-    "restore": "Restore Gloss",
-    "close": "Close Gloss",
+    "title": "Fuchikoma",
+    "open": "Open Fuchikoma",
+    "maximize": "Maximize Fuchikoma",
+    "restore": "Restore Fuchikoma",
+    "close": "Close Fuchikoma",
     "collapse": "Collapse conversation",
-    "resize": "Resize Gloss",
-    "emptyTitle": "Ask Gloss",
+    "resize": "Resize Fuchikoma",
+    "emptyTitle": "Ask Fuchikoma",
     "emptyDescription": "I search and read the published posts and point you to the right one. Ask in any language.",
     "suggestions": {
       "latest": "What has been published recently?",
       "topics": "What topics does this blog cover?",
       "find": "Which posts talk about Next.js?"
     },
-    "placeholder": "Ask Gloss…",
+    "placeholder": "Ask Fuchikoma…",
     "signingIn": "Preparing your session…",
-    "loadFailed": "Gloss could not start.",
+    "loadFailed": "Fuchikoma could not start.",
     "retry": "Try again",
     "usage": "{percent}% of this week's free allowance used",
     "usageReset": "resets {time}",
     "comingSoon": {
       "badge": "Coming soon",
-      "title": "Gloss is almost ready",
+      "title": "Fuchikoma is almost ready",
       "description": "Here is what it will do for you.",
       "features": {
         "search": "Search the published posts by topic or exact phrase",
@@ -247,7 +247,7 @@
     },
     "signInRequired": {
       "title": "Sign in to continue",
-      "description": "Gloss is open to signed-in readers right now. Complete the check, then pick a provider."
+      "description": "Fuchikoma is open to signed-in readers right now. Complete the check, then pick a provider."
     },
     "account": {
       "signIn": "Sign in",
@@ -292,7 +292,7 @@
     },
     "humanCheck": {
       "title": "One quick check",
-      "description": "Confirm you're human and Gloss is yours for the week.",
+      "description": "Confirm you're human and Fuchikoma is yours for the week.",
       "starting": "Starting your session…",
       "failed": "That didn't go through. Try the check again."
     },

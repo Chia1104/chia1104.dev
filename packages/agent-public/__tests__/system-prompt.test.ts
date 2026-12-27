@@ -37,8 +37,8 @@ describe("buildSystemPrompt", () => {
   });
 
   it("carries the name the site introduces the assistant by", () => {
-    // The dock, the launcher and the empty state all say Gloss; the prompt has to agree.
-    expect(buildSystemPrompt()).toContain("Gloss");
+    // The dock, the launcher and the empty state all say Fuchikoma; the prompt has to agree.
+    expect(buildSystemPrompt()).toContain("Fuchikoma");
   });
 
   it("names every tool it tells the model to use", () => {
