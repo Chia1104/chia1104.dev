@@ -2,10 +2,6 @@ import { getRun, start } from "workflow/api";
 
 import { reportError } from "@chia/observability/report";
 import {
-  agentAbortHook,
-  agentAbortToken,
-} from "@chia/workflow-control/agent-hooks";
-import {
   WorkflowRunStatus,
   startedRunId,
 } from "@chia/workflow-control/contract";
@@ -24,13 +20,6 @@ export const executeLocalWorkflowCommand = async (
         await import("../workflows/agent-session.workflow");
       const run = await start(agentSessionWorkflow, [command.request]);
       return { type: "started", runId: run.runId };
-    }
-    case "agent-abort:resume": {
-      await agentAbortHook.resume(
-        agentAbortToken(command.runId),
-        command.payload
-      );
-      return { type: "completed" };
     }
     case "feed-index:start": {
       const { feedIndexingWorkflow } =

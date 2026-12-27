@@ -14,10 +14,6 @@
     "build": {
       "outputs": [".output/**", "!.output/server/node_modules/**"],
       "env": [
-        "WORKFLOW_TARGET_WORLD",
-        "WORKFLOW_POSTGRES_URL",
-        "WORKFLOW_POSTGRES_JOB_PREFIX",
-        "WORKFLOW_POSTGRES_MAX_POOL_SIZE",
         "INTERNAL_WORKFLOW_SERVICE_ENDPOINT",
         "INTERNAL_WORKFLOW_SERVICE_TOKEN",
         "CORS_ALLOWED_ORIGIN",
@@ -33,14 +29,12 @@
         "OLLAMA_BASE_URL",
         "RERANK_PROVIDER",
         "RERANK_API_KEY",
+        "GUARD_PROVIDER",
+        "GUARD_API_KEY",
         "AI_GATEWAY_API_KEY",
         "FIRECRAWL_API_KEY"
       ],
       "passThroughEnv": [
-        "WORKFLOW_TARGET_WORLD",
-        "WORKFLOW_POSTGRES_URL",
-        "WORKFLOW_POSTGRES_JOB_PREFIX",
-        "WORKFLOW_POSTGRES_MAX_POOL_SIZE",
         "INTERNAL_WORKFLOW_SERVICE_ENDPOINT",
         "INTERNAL_WORKFLOW_SERVICE_TOKEN",
         "CORS_ALLOWED_ORIGIN",
@@ -56,6 +50,8 @@
         "OLLAMA_BASE_URL",
         "RERANK_PROVIDER",
         "RERANK_API_KEY",
+        "GUARD_PROVIDER",
+        "GUARD_API_KEY",
         "AI_GATEWAY_API_KEY",
         "FIRECRAWL_API_KEY"
       ]

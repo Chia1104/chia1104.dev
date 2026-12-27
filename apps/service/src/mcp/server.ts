@@ -1,3 +1,4 @@
+import { foldEvents } from "@chia1104/motoko-wire";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ORPCError } from "@orpc/server";
@@ -12,8 +13,8 @@ import type { router } from "@chia/services/router";
  * Every tool is an adapter over an oRPC procedure; guards, errors and hooks run inside the
  * procedure. Content writes go through the shared working draft, the same one the dashboard
  * editor and the writing agent use; only `set_published` touches the feed directly. Writing is
- * fire-and-forget: the turn is durable in `apps/workflow`, so the tool returns as soon as the
- * run has started and review happens in dash.
+ * fire-and-forget: a message is durable once submitted, so the tool returns at once and review
+ * happens in dash.
  */
 
 export type McpApi = RouterClient<typeof router>;
@@ -360,21 +361,16 @@ export const createMcpServer = ({ api, dashBaseUrl }: McpServerOptions) => {
         title,
       });
       const sessionId = detail.session.id;
-      const events = await api.agent.sessions.chat({
+      await api.agent.sessions.submit({
         kind: WRITING_KIND,
         sessionId,
-        action: {
-          type: "prompt",
-          text: prompt,
-          attachments:
-            attached === undefined
-              ? undefined
-              : [{ type: "draft", id: attached }],
-        },
+        requestId: crypto.randomUUID(),
+        text: prompt,
+        attachments:
+          attached === undefined
+            ? undefined
+            : [{ type: "draft", id: attached }],
       });
-      // The turn is durable once accepted; the first event proves it and the stream can go.
-      await events.next();
-      await events.return?.();
       return {
         sessionId,
         draftId: attached ?? null,
@@ -395,30 +391,30 @@ export const createMcpServer = ({ api, dashBaseUrl }: McpServerOptions) => {
       annotations: { readOnlyHint: true },
     },
     guarded(async ({ sessionId }) => {
-      const detail = await api.agent.sessions.get({
-        kind: WRITING_KIND,
-        sessionId,
-      });
-      const pendingApprovals = detail.approvals
-        .filter((approval) => approval.status === "pending")
-        .map(({ toolCallId, toolName }) => ({ toolCallId, toolName }));
-      const lastReply =
-        detail.events.findLast((event) => event.type === "assistant:end")
-          ?.text ?? null;
-      // A run parked on the message hook has finished its turn; only a running one is busy.
-      const status =
-        pendingApprovals.length > 0
-          ? "awaiting_approval"
-          : detail.run?.status === "running"
-            ? "running"
-            : "idle";
+      const input = { kind: WRITING_KIND, sessionId };
+      const [detail, conversation] = await Promise.all([
+        api.agent.sessions.get(input),
+        api.agent.sessions.events(input),
+      ]);
+      // The first batch is the conversation up to now; nothing here waits for more.
+      const first = await conversation.next();
+      await conversation.return?.();
+      const view = foldEvents(first.done ? [] : first.value.events);
+      const pendingApprovals = view.items.flatMap((item) =>
+        item.kind === "tool" && item.status === "awaiting_approval"
+          ? [{ toolCallId: item.toolCallId, toolName: item.toolName }]
+          : []
+      );
+      const replies = view.items.flatMap((item) =>
+        item.kind === "assistant" ? [item.text] : []
+      );
       return {
         sessionId,
         title: detail.session.title,
-        status,
+        status: view.status,
         pendingApprovals,
         drafts: detail.drafts ?? [],
-        lastReply,
+        lastReply: replies.at(-1) ?? null,
         reviewUrl: `${dashBaseUrl}/feed/drafts?agent=open&session=${sessionId}`,
       };
     })

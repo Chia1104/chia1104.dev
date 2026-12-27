@@ -10,7 +10,7 @@ import {
   DETAILS_MAX_STRING_CHARS,
   DETAILS_MAX_TOTAL_CHARS,
   clipDetails,
-} from "../src/wire/clip.ts";
+} from "../src/clip.ts";
 
 describe("clipDetails", () => {
   it("passes small values through untouched", () => {

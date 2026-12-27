@@ -1,16 +1,18 @@
+import type { ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { defineTool } from "@chia/agent-runtime/tools";
-import type { AgentTool, ToolSpec } from "@chia/agent-runtime/tools";
+import { defineAgentTool } from "@chia/agent-runtime/tools";
 import { FeedReportCategory } from "@chia/db/schema";
 import { Locale } from "@chia/db/types";
 
-import type { ReportPort } from "../ports.ts";
+import type { PublicToolContext } from "../ports.ts";
 
 import { ReportToolName } from "./registry.ts";
 
-export const reportIssueSpec = {
+export const reportIssueTool = defineAgentTool({
   name: ReportToolName.ReportIssue,
+  label: "Report to the author",
+  tier: "report",
   description:
     "Send the author a correction to a published post. Call it after you checked the post " +
     "with `get_post` and the visitor agreed to send what you described, or asked you to " +
@@ -68,36 +70,23 @@ export const reportIssueSpec = {
       .optional(),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const publicReportToolSpecs = [reportIssueSpec] as const;
-
-interface ReportToolContext {
-  report: ReportPort;
-  state: { sent: boolean };
-}
-
-export const reportIssueTool = defineTool(
-  reportIssueSpec,
-  (context: ReportToolContext) =>
-    async (params, { signal }) => {
-      if (context.state.sent) {
-        throw new Error(
-          "This turn already sent a report. Tell the visitor it was sent."
-        );
-      }
-      const { id } = await context.report.submit(params, signal);
-      context.state.sent = true;
-      return {
-        text:
-          `Sent report #${id} to the author. Tell the visitor it was sent and that the author ` +
-          "reviews every report; do not promise a change or a reply.",
-        details: { id, slug: params.slug },
-      };
+  async execute(params, { ports, signal }: ToolContext<PublicToolContext>) {
+    const { report } = ports;
+    if (!report) {
+      throw new Error("Only a signed-in visitor can send a report.");
     }
-);
-
-/** One state per call, so the one-report limit belongs to one turn. */
-export const createPublicReportTools = (report: ReportPort): AgentTool[] => [
-  reportIssueTool({ report, state: { sent: false } }),
-];
+    if (report.sent) {
+      throw new Error(
+        "This turn already sent a report. Tell the visitor it was sent."
+      );
+    }
+    const { id } = await report.port.submit(params, signal);
+    report.sent = true;
+    return {
+      text:
+        `Sent report #${id} to the author. Tell the visitor it was sent and that the author ` +
+        "reviews every report; do not promise a change or a reply.",
+      details: { id, slug: params.slug },
+    };
+  },
+});

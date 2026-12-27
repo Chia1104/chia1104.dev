@@ -20,7 +20,6 @@ import type {
   AgentSessionStoreApi,
 } from "./store.ts";
 import {
-  AgentConnection,
   canPrompt,
   createAgentSessionStore,
   isBusy,
@@ -65,8 +64,8 @@ export interface AgentSessionProviderProps extends AgentProviderCallbacks {
 }
 
 /**
- * One store per mounted session. Remount with `key={sessionId}` to switch; hydrates on mount and
- * cancels the stream on unmount.
+ * One store per mounted session. Remount with `key={sessionId}` to switch; follows the
+ * conversation from mount to unmount.
  */
 export const AgentSessionProvider = ({
   children,
@@ -74,7 +73,6 @@ export const AgentSessionProvider = ({
   kind,
   labels,
   onForked,
-  onStateChanged,
   onToolEvent,
   onTurnEnd,
   sessionId,
@@ -83,7 +81,7 @@ export const AgentSessionProvider = ({
   const contextStore = useAgentContextStore();
   // Callbacks are read through a ref so a new closure from the host never recreates the store.
   const callbacks = useRef<AgentProviderCallbacks>({});
-  callbacks.current = { onForked, onStateChanged, onToolEvent, onTurnEnd };
+  callbacks.current = { onForked, onToolEvent, onTurnEnd };
 
   const storeRef = useRef<AgentSessionStoreApi>(null);
   if (!storeRef.current) {
@@ -99,7 +97,6 @@ export const AgentSessionProvider = ({
             sent: () => contextStore.getState().sent(),
           }
         : undefined,
-      onStateChanged: (event) => callbacks.current.onStateChanged?.(event),
       onToolEvent: (event) => callbacks.current.onToolEvent?.(event),
       onTurnEnd: () => callbacks.current.onTurnEnd?.(),
     });
@@ -107,26 +104,19 @@ export const AgentSessionProvider = ({
   const store = storeRef.current;
 
   useEffect(() => {
-    void store.getState().hydrate();
+    store.getState().hydrate();
     return () => store.getState().dispose();
   }, [store]);
 
   /**
    * A request made on the page before this session could take it (the drawer was closed, the
-   * session still hydrating, a turn running) is sent the moment the session can prompt. Runs
-   * after the hydrate effect above, so the first check never sees the pre-hydration idle state.
+   * session still hydrating, a turn running) is sent the moment the session can prompt.
    */
   useEffect(() => {
     if (!contextStore) return;
     const send = () => {
       if (!contextStore.getState().pending) return;
-      const state = store.getState();
-      if (
-        state.connection !== AgentConnection.Idle ||
-        state.view.runStatus === "running" ||
-        state.view.pendingApprovals.length > 0
-      )
-        return;
+      if (!canPrompt(store.getState())) return;
       const request = contextStore.getState().takeRequest();
       if (!request) return;
       // A refused request lands in the store's `failure`; nothing else to do with it here.
@@ -227,59 +217,36 @@ export const useUpdateSettings = () => {
   });
 };
 
-export interface NavigateSessionInput {
-  /** Transcript message id; wire ids are entry ids. */
-  entryId: string;
-  /** Keep a summary of the branch left behind, so the model still knows it happened. */
-  summarize?: boolean;
-}
-
-/** Replaces both the cached detail and the store view; the old branch is gone. */
-export const useNavigateSession = () => {
+/** Goes back to before a message of the operator's; what followed it is gone. */
+export const useRewindSession = () => {
   const { client, kind, sessionId, store } = useContextValue();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: NavigateSessionInput) =>
-      client.sessions.navigate({ sessionId, kind, ...input }),
+    mutationFn: (input: { messageId: string }) =>
+      client.sessions.rewind({ sessionId, kind, ...input }),
     onSuccess: (detail) => {
       queryClient.setQueryData(
         sessionDetailQuery(client, { sessionId, kind }).queryKey,
         detail
       );
-      store.getState().replaceDetail(detail);
+      store.getState().hydrate();
     },
     onError: (error) => store.getState().reportFailure(error.message),
   });
 };
 
-export interface CompactSessionInput {
-  /** Extra focus for the summariser, appended to Pi's compaction prompt. */
-  customInstructions?: string;
-}
-
-/** Replaces the cached detail and the store view with the compacted branch. */
+/** Asks for a compaction; the conversation shows it start and end. */
 export const useCompactSession = () => {
   const { client, kind, sessionId, store } = useContextValue();
-  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CompactSessionInput) =>
-      client.sessions.compact({ sessionId, kind, ...input }),
-    onSuccess: (detail) => {
-      queryClient.setQueryData(
-        sessionDetailQuery(client, { sessionId, kind }).queryKey,
-        detail
-      );
-      store.getState().replaceDetail(detail);
-    },
+    mutationFn: () => client.sessions.compact({ sessionId, kind }),
     onError: (error) => store.getState().reportFailure(error.message),
   });
 };
 
 export interface ForkSessionInput {
-  /** Fork the whole tree when omitted. */
-  entryId?: string;
-  /** `before` a user message so it can be re-asked (the default), `at` any entry. */
-  position?: "before" | "at";
+  /** Before a message of the operator's, or through a reply; the whole conversation when omitted. */
+  messageId?: string;
   title?: string;
 }
 
@@ -305,26 +272,17 @@ export const useForkSession = () => {
   });
 };
 
-/** After abort, resyncs the store from the server. */
 export const useAbortSession = () => {
   const { client, kind, sessionId, store } = useContextValue();
   return useMutation({
     mutationFn: () => client.sessions.abort({ sessionId, kind }),
-    // Whether or not a run was live, the server is the truth now.
-    onSuccess: () => store.getState().hydrate(),
     onError: (error) => store.getState().reportFailure(error.message),
   });
 };
 
-export const useAgentStatus = () => {
-  const detail = useSessionDetail().data;
-  return useAgentSession((state) => statusOf(state, detail));
-};
+export const useAgentStatus = () => useAgentSession(statusOf);
 
-export const useAgentBusy = () => {
-  const detail = useSessionDetail().data;
-  return useAgentSession((state) => isBusy(state, detail));
-};
+export const useAgentBusy = () => useAgentSession(isBusy);
 
 /** Also false while the session pins a model the caller cannot run; the composer says why. */
 export const useCanPrompt = () => {
@@ -332,7 +290,8 @@ export const useCanPrompt = () => {
   const models = useAgentModels().data;
   return useAgentSession(
     (state) =>
-      canPrompt(state, detail) &&
+      detail !== undefined &&
+      canPrompt(state) &&
       !pinnedModelUnavailable(detail?.settings, models)
   );
 };

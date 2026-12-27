@@ -1,0 +1,498 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "458139e5-44ac-42b5-9698-ee34e68b1a60",
+  "prevIds": ["21f050be-7d33-4bd3-a7c7-3a3a5a63c701"],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "agent", "tool_approval"],
+      "writes": [
+        "s|fk|agent.tool_approval.tool_approval_relay_run_id_run_id_fkey",
+        "n|fk|agent.tool_approval.tool_approval_relay_run_id_run_id_fkey",
+        "e|fk|agent.tool_approval.tool_approval_relay_run_id_run_id_fkey",
+        "n|con|agent.tool_approval.tool_approval_relay_run_id_run_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agent.tool_approval",
+        "n|sch|agent",
+        "e|col|agent.tool_approval.relay_run_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "agent", "tool_approval"],
+      "writes": [
+        "s|fk|agent.tool_approval.tool_approval_run_id_run_id_fkey",
+        "n|fk|agent.tool_approval.tool_approval_run_id_run_id_fkey",
+        "e|fk|agent.tool_approval.tool_approval_run_id_run_id_fkey",
+        "n|con|agent.tool_approval.tool_approval_run_id_run_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agent.tool_approval",
+        "n|sch|agent",
+        "e|col|agent.tool_approval.run_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "agent", "usage_ledger"],
+      "writes": [
+        "s|fk|agent.usage_ledger.usage_ledger_run_id_run_id_fkey",
+        "n|fk|agent.usage_ledger.usage_ledger_run_id_run_id_fkey",
+        "e|fk|agent.usage_ledger.usage_ledger_run_id_run_id_fkey",
+        "n|con|agent.usage_ledger.usage_ledger_run_id_run_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agent.usage_ledger",
+        "n|sch|agent",
+        "e|col|agent.usage_ledger.run_id"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "agent", "run"],
+      "writes": [
+        "s|tbl|agent.run",
+        "n|tbl|agent.run",
+        "e|tbl|agent.run",
+        "n|rel|agent.run",
+        "n|type|agent.run"
+      ],
+      "reads": ["n|sch|agent"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "agent", "session_entry"],
+      "writes": [
+        "s|tbl|agent.session_entry",
+        "n|tbl|agent.session_entry",
+        "e|tbl|agent.session_entry",
+        "n|rel|agent.session_entry",
+        "n|type|agent.session_entry"
+      ],
+      "reads": ["n|sch|agent"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "agent", "tool_approval"],
+      "writes": [
+        "s|tbl|agent.tool_approval",
+        "n|tbl|agent.tool_approval",
+        "e|tbl|agent.tool_approval",
+        "n|rel|agent.tool_approval",
+        "n|type|agent.tool_approval"
+      ],
+      "reads": ["n|sch|agent"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "agent", "session", "instance"],
+      "writes": [
+        "s|col|agent.session.instance",
+        "n|col|agent.session.instance",
+        "e|col|agent.session.instance"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "agent", "session", "conversation_id"],
+      "writes": [
+        "s|col|agent.session.conversation_id",
+        "n|col|agent.session.conversation_id",
+        "e|col|agent.session.conversation_id"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "agent", "session", "running_since"],
+      "writes": [
+        "s|col|agent.session.running_since",
+        "n|col|agent.session.running_since",
+        "e|col|agent.session.running_since"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "agent",
+        "writing_session",
+        "consolidated_cursor"
+      ],
+      "writes": [
+        "s|col|agent.writing_session.consolidated_cursor",
+        "n|col|agent.writing_session.consolidated_cursor",
+        "e|col|agent.writing_session.consolidated_cursor"
+      ],
+      "reads": ["n|tbl|agent.writing_session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "session", "active_tool_names"],
+      "writes": [
+        "s|col|agent.session.active_tool_names",
+        "n|col|agent.session.active_tool_names",
+        "e|col|agent.session.active_tool_names"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "session", "runtime_config"],
+      "writes": [
+        "s|col|agent.session.runtime_config",
+        "n|col|agent.session.runtime_config",
+        "e|col|agent.session.runtime_config"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "session", "config_version"],
+      "writes": [
+        "s|col|agent.session.config_version",
+        "n|col|agent.session.config_version",
+        "e|col|agent.session.config_version"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "session", "leaf_entry_id"],
+      "writes": [
+        "s|col|agent.session.leaf_entry_id",
+        "n|col|agent.session.leaf_entry_id",
+        "e|col|agent.session.leaf_entry_id"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "session", "forked_from_entry_id"],
+      "writes": [
+        "s|col|agent.session.forked_from_entry_id",
+        "n|col|agent.session.forked_from_entry_id",
+        "e|col|agent.session.forked_from_entry_id"
+      ],
+      "reads": ["n|tbl|agent.session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "agent",
+        "writing_session",
+        "consolidated_leaf_id"
+      ],
+      "writes": [
+        "s|col|agent.writing_session.consolidated_leaf_id",
+        "n|col|agent.writing_session.consolidated_leaf_id",
+        "e|col|agent.writing_session.consolidated_leaf_id"
+      ],
+      "reads": ["n|tbl|agent.writing_session", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "usage_ledger", "run_id"],
+      "writes": [
+        "s|col|agent.usage_ledger.run_id",
+        "n|col|agent.usage_ledger.run_id",
+        "e|col|agent.usage_ledger.run_id"
+      ],
+      "reads": ["n|tbl|agent.usage_ledger", "n|sch|agent"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "agent", "usage_ledger", "entry_id"],
+      "writes": [
+        "s|col|agent.usage_ledger.entry_id",
+        "n|col|agent.usage_ledger.entry_id",
+        "e|col|agent.usage_ledger.entry_id"
+      ],
+      "reads": ["n|tbl|agent.usage_ledger", "n|sch|agent"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "agent",
+        "table": "session",
+        "name": "instance",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agent",
+        "table": "session",
+        "name": "conversation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agent",
+        "table": "session",
+        "name": "running_since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agent",
+        "table": "writing_session",
+        "name": "consolidated_cursor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"agent\",\"run\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"agent\",\"session_entry\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"agent\",\"tool_approval\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"session_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"external_run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"metadata\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"started_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"run\",\"ended_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"seq\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"session_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"parent_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"payload\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session_entry\",\"timestamp\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session\",\"active_tool_names\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session\",\"runtime_config\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session\",\"config_version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session\",\"leaf_entry_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"session_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"tool_call_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"tool_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"args\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"comment\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"decided_by\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"decided_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"session\",\"forked_from_entry_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"usage_ledger\",\"run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"usage_ledger\",\"entry_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"approval_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"relay_run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"writing_session\",\"consolidated_leaf_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agent\",\"tool_approval\",\"run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_run_session_status_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_run_external_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_run_one_active_per_session_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_session_entry_seq_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_session_entry_parent_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"agent\",\"agent_tool_approval_run_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"run\",\"chia_agent_run_session_id_chia_agent_session_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"session_entry\",\"chia_agent_session_entry_session_id_chia_agent_session_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"tool_approval\",\"chia_agent_tool_approval_session_id_chia_agent_session_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"tool_approval\",\"chia_agent_tool_approval_decided_by_chia_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"usage_ledger\",\"usage_ledger_run_id_run_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"tool_approval\",\"tool_approval_relay_run_id_run_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"agent\",\"tool_approval\",\"tool_approval_run_id_run_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"agent\",\"session_entry\",\"chia_agent_session_entry_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"agent\",\"tool_approval\",\"chia_agent_tool_approval_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"agent\",\"run\",\"chia_agent_run_pkey\"]"
+    }
+  ]
+}

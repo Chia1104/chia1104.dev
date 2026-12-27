@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
 
+import type { ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
 import { WebSearchRecency } from "@chia/agent-content/types";
-import type { WebPort, WebSearchResult } from "@chia/agent-content/types";
-import { defineTool, truncate } from "@chia/agent-runtime/tools";
-import type { AgentTool, ToolSpec } from "@chia/agent-runtime/tools";
+import type { WebSearchResult } from "@chia/agent-content/types";
+import { defineAgentTool, truncate } from "@chia/agent-runtime/tools";
 import { GUARD_THRESHOLD } from "@chia/ai/guard/provider";
 import type { GuardProvider } from "@chia/ai/guard/provider";
 import { logger } from "@chia/observability/logger";
+
+import type { PublicToolContext, PublicWebTurn } from "../ports.ts";
 
 import { WebToolName } from "./registry.ts";
 
@@ -28,17 +30,11 @@ const MAX_FETCHES = 2;
 /** Measured document checks end within 1.6 s. */
 const GUARD_TIMEOUT_MS = 5_000;
 
-export interface PublicWebContext {
-  web: WebPort;
-  guard: GuardProvider;
-}
-
-export interface WebTurnState {
-  searches: number;
-  fetches: number;
-  /** URLs this turn's searches returned, as `pageKey` spells them. */
-  found: Set<string>;
-}
+/** The session's tools leave these out without a grant; this holds when they do not. */
+const granted = (web: PublicWebTurn | undefined): PublicWebTurn => {
+  if (!web) throw new Error("Web access is not available in this chat.");
+  return web;
+};
 
 /** The fragment never reaches the server, so two URLs differing only by it are one page. */
 const pageKey = (url: URL): string => {
@@ -52,7 +48,7 @@ const pageKey = (url: URL): string => {
  * answer without it and cannot unread it.
  */
 const assertClean = async (
-  context: PublicWebContext,
+  guard: GuardProvider,
   text: string,
   subject: string,
   signal: AbortSignal | undefined
@@ -60,13 +56,13 @@ const assertClean = async (
   const timeout = AbortSignal.timeout(GUARD_TIMEOUT_MS);
   let injection: number;
   try {
-    ({ injection } = await context.guard.checkDocument(text, {
+    ({ injection } = await guard.checkDocument(text, {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     }));
   } catch (error) {
     if (signal?.aborted) throw error;
     logger.warn(
-      { err: error, guard: context.guard.id, subject },
+      { err: error, guard: guard.id, subject },
       "Guard failed; web content withheld"
     );
     throw new Error(
@@ -76,7 +72,7 @@ const assertClean = async (
   }
   if (injection >= GUARD_THRESHOLD) {
     logger.warn(
-      { guard: context.guard.id, injection, subject },
+      { guard: guard.id, injection, subject },
       "Guard withheld web content"
     );
     throw new Error(
@@ -100,8 +96,11 @@ const formatResult = (result: WebSearchResult, index: number): string => {
   return result.description ? `${heading}\n   ${result.description}` : heading;
 };
 
-export const webSearchSpec = {
+export const webSearchTool = defineAgentTool({
   name: WebToolName.WebSearch,
+  label: "Search the web",
+  tier: "read",
+  replay: "safe",
   description:
     "Search the web. Use it only after the blog's own posts did not settle the question, to " +
     "check whether something a post says is still current or to fill a gap the posts leave. " +
@@ -115,10 +114,61 @@ export const webSearchSpec = {
       .optional(),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
+  async execute(params, { ports, signal }: ToolContext<PublicToolContext>) {
+    const turn = granted(ports.web);
+    if (turn.searches >= MAX_SEARCHES) {
+      throw new Error(
+        `This turn already ran ${MAX_SEARCHES} web searches. Answer from what you have.`
+      );
+    }
+    turn.searches += 1;
 
-export const fetchUrlSpec = {
+    const results = await turn.web.search(
+      {
+        query: params.query,
+        limit: MAX_SEARCH_RESULTS,
+        recency: params.recency,
+      },
+      signal
+    );
+    if (results.length === 0) {
+      return {
+        text: `No web results for "${params.query}".`,
+        details: {
+          query: params.query,
+          count: 0,
+          results,
+        },
+      };
+    }
+
+    const listing = results.map(formatResult).join("\n\n");
+    await assertClean(
+      turn.guard,
+      listing,
+      `The results for "${params.query}"`,
+      signal
+    );
+    for (const result of results) {
+      const url = URL.parse(result.url);
+      if (url) turn.found.add(pageKey(url));
+    }
+
+    return {
+      text: quoteUntrusted(
+        `${results.length} web result(s) for "${params.query}"`,
+        listing
+      ),
+      details: { query: params.query, count: results.length, results },
+    };
+  },
+});
+
+export const fetchUrlTool = defineAgentTool({
   name: WebToolName.FetchUrl,
+  label: "Read page",
+  tier: "read",
+  replay: "safe",
   description:
     "Read one page that `web_search` returned in this turn, as markdown. Any other URL is " +
     `refused, including one the visitor typed. At most ${MAX_FETCHES} pages per turn.`,
@@ -126,113 +176,40 @@ export const fetchUrlSpec = {
     url: z.url().describe("A result URL from `web_search`, exactly as given."),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const publicWebToolSpecs = [webSearchSpec, fetchUrlSpec] as const;
-
-type WebToolContext = PublicWebContext & { state: WebTurnState };
-
-export const webSearchTool = defineTool(
-  webSearchSpec,
-  (context: WebToolContext) =>
-    async (params, { signal }) => {
-      const { state } = context;
-      if (state.searches >= MAX_SEARCHES) {
-        throw new Error(
-          `This turn already ran ${MAX_SEARCHES} web searches. Answer from what you have.`
-        );
-      }
-      state.searches += 1;
-
-      const results = await context.web.search(
-        {
-          query: params.query,
-          limit: MAX_SEARCH_RESULTS,
-          recency: params.recency,
-        },
-        signal
+  async execute(params, { ports, signal }: ToolContext<PublicToolContext>) {
+    const turn = granted(ports.web);
+    const url = URL.parse(params.url);
+    if (!url || !turn.found.has(pageKey(url))) {
+      throw new Error(
+        "Only a URL that `web_search` returned in this turn can be read. Search first, then pass a result's URL exactly as given."
       );
-      if (results.length === 0) {
-        return {
-          text: `No web results for "${params.query}".`,
-          details: {
-            query: params.query,
-            count: 0,
-            results,
-          },
-        };
-      }
-
-      const listing = results.map(formatResult).join("\n\n");
-      await assertClean(
-        context,
-        listing,
-        `The results for "${params.query}"`,
-        signal
-      );
-      for (const result of results) {
-        const url = URL.parse(result.url);
-        if (url) state.found.add(pageKey(url));
-      }
-
-      return {
-        text: quoteUntrusted(
-          `${results.length} web result(s) for "${params.query}"`,
-          listing
-        ),
-        details: { query: params.query, count: results.length, results },
-      };
     }
-);
-
-export const fetchUrlTool = defineTool(
-  fetchUrlSpec,
-  (context: WebToolContext) =>
-    async (params, { signal }) => {
-      const { state } = context;
-      const url = URL.parse(params.url);
-      if (!url || !state.found.has(pageKey(url))) {
-        throw new Error(
-          "Only a URL that `web_search` returned in this turn can be read. Search first, then pass a result's URL exactly as given."
-        );
-      }
-      if (state.fetches >= MAX_FETCHES) {
-        throw new Error(
-          `This turn already read ${MAX_FETCHES} pages. Answer from what you have.`
-        );
-      }
-      state.fetches += 1;
-
-      const page = await context.web.fetchPage(url.toString(), signal);
-      const body = truncate(page.text, MAX_PAGE_CHARS);
-      await assertClean(
-        context,
-        body.text,
-        `The page at ${url.hostname}`,
-        signal
+    if (turn.fetches >= MAX_FETCHES) {
+      throw new Error(
+        `This turn already read ${MAX_FETCHES} pages. Answer from what you have.`
       );
-
-      return {
-        text: quoteUntrusted(
-          `Page "${page.title ?? url.hostname}" at <${page.url}>`,
-          body.text
-        ),
-        details: {
-          url: page.url,
-          title: page.title,
-          truncated: body.truncated,
-        },
-      };
     }
-);
+    turn.fetches += 1;
 
-/** One state per call, so the limits and the found URLs belong to one turn. */
-export const createPublicWebTools = (
-  context: PublicWebContext
-): AgentTool[] => {
-  const turn: WebToolContext = {
-    ...context,
-    state: { searches: 0, fetches: 0, found: new Set() },
-  };
-  return [webSearchTool(turn), fetchUrlTool(turn)];
-};
+    const page = await turn.web.fetchPage(url.toString(), signal);
+    const body = truncate(page.text, MAX_PAGE_CHARS);
+    await assertClean(
+      turn.guard,
+      body.text,
+      `The page at ${url.hostname}`,
+      signal
+    );
+
+    return {
+      text: quoteUntrusted(
+        `Page "${page.title ?? url.hostname}" at <${page.url}>`,
+        body.text
+      ),
+      details: {
+        url: page.url,
+        title: page.title,
+        truncated: body.truncated,
+      },
+    };
+  },
+});

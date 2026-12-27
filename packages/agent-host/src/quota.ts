@@ -1,6 +1,11 @@
 import { CallerTier } from "@chia/auth/tier";
 import type { DB } from "@chia/db/client";
-import { countRunningAgentTurns, lockAgentUser } from "@chia/db/repos/agent";
+import {
+  countRunningAgentSessions,
+  lockAgentUser,
+  moveAgentSessionRunning,
+  readAgentSessionRunning,
+} from "@chia/db/repos/agent";
 import { getAgentQuotaConfig } from "@chia/db/repos/agent/config";
 import { sumAgentUsageCost } from "@chia/db/repos/agent/usage";
 import { AgentCredentialSource } from "@chia/db/schema";
@@ -8,7 +13,6 @@ import type { AgentQuotaConfig } from "@chia/db/schema";
 import { AppError, AppErrorCode } from "@chia/service-kit/errors";
 import dayjs from "@chia/utils/day";
 
-import { AGENT_TURN_KEY } from "./execution";
 import { costToMicros, microsToUsd } from "./usage";
 
 /**
@@ -146,9 +150,9 @@ export const readAgentUsageStanding = async (
   const exempt = isQuotaExempt(caller.tier);
   const [standing, runningTurns] = await Promise.all([
     readAgentQuotaStanding(db, caller.userId, now),
-    countRunningAgentTurns(db, {
+    countRunningAgentSessions(db, {
       userId: caller.userId,
-      turnKey: AGENT_TURN_KEY,
+      since: runningCutoff(now),
     }),
   ]);
   return {
@@ -197,29 +201,52 @@ export const assertWithinAgentQuota = async (
   });
 };
 
+/** A mark older than any run lasts was left by one that never let go of it. */
+const RUNNING_MARK_TTL_MS = 30 * 60 * 1000;
+
+const runningCutoff = (now: Date) =>
+  new Date(now.getTime() - RUNNING_MARK_TTL_MS);
+
 /**
- * Refuses a new turn for a caller who already has `maxRunningTurns` executing. Counted under
- * the caller's advisory lock, taken on the transaction the turn is accepted in, so two
- * prompts on two sessions cannot both pass on the same count. A message queued behind a turn
- * already running on its session adds no running turn. Must run inside `withAgentSessionLock`.
+ * Marks the session as running, or refuses a caller who already has `maxRunningTurns` going on
+ * their other sessions. Counted under the caller's advisory lock, so two messages on two
+ * sessions cannot both pass on the same count. `release` puts back what the mark was, for a run
+ * the session did not admit after all.
  */
-export const assertBelowRunningTurnCap = async (
-  tx: DB,
-  caller: { tier: CallerTier; userId: string }
-): Promise<void> => {
-  if (isQuotaExempt(caller.tier)) return;
-  const quota = await loadAgentQuota(tx);
-  await lockAgentUser(tx, caller.userId);
-  const running = await countRunningAgentTurns(tx, {
-    userId: caller.userId,
-    turnKey: AGENT_TURN_KEY,
+export const claimRunningTurn = async (
+  db: DB,
+  caller: { tier: CallerTier; userId: string },
+  sessionId: string,
+  now = new Date()
+): Promise<{ release(): Promise<void> }> => {
+  const previous = await db.transaction(async (tx) => {
+    await lockAgentUser(tx, caller.userId);
+    if (!isQuotaExempt(caller.tier)) {
+      const quota = await loadAgentQuota(tx);
+      const running = await countRunningAgentSessions(tx, {
+        userId: caller.userId,
+        since: runningCutoff(now),
+        exceptSessionId: sessionId,
+      });
+      if (running >= quota.maxRunningTurns) {
+        throw new AppError(AppErrorCode.TooManyRequests, {
+          message:
+            quota.maxRunningTurns === 0
+              ? "New turns are closed right now."
+              : `You already have ${running} turn${running === 1 ? "" : "s"} running. Wait for one to finish before starting another.`,
+          data: {
+            runningTurns: running,
+            maxRunningTurns: quota.maxRunningTurns,
+          },
+        });
+      }
+    }
+    const held = await readAgentSessionRunning(tx, sessionId);
+    await moveAgentSessionRunning(tx, sessionId, { from: held, to: now });
+    return held;
   });
-  if (running < quota.maxRunningTurns) return;
-  throw new AppError(AppErrorCode.TooManyRequests, {
-    message:
-      quota.maxRunningTurns === 0
-        ? "New turns are closed right now."
-        : `You already have ${running} turn${running === 1 ? "" : "s"} running. Wait for one to finish before starting another.`,
-    data: { runningTurns: running, maxRunningTurns: quota.maxRunningTurns },
-  });
+  return {
+    release: () =>
+      moveAgentSessionRunning(db, sessionId, { from: now, to: previous }),
+  };
 };

@@ -11,6 +11,7 @@ import { fill } from "./labels.ts";
 import {
   useAgentBusy,
   useAgentModels,
+  useAgentSession,
   useCompactSession,
   useSessionDetail,
 } from "./provider.tsx";
@@ -42,6 +43,9 @@ export const ContextUsage = () => {
   const models = useAgentModels().data;
   const busy = useAgentBusy();
   const compact = useCompactSession();
+  const compacting = useAgentSession(
+    (state) => state.view.compaction?.status === "running"
+  );
   const settings = detail?.settings;
   const current = settings
     ? models?.find(
@@ -150,8 +154,8 @@ export const ContextUsage = () => {
           <Button
             className="mt-3 w-full"
             isDisabled={busy || !compactable}
-            isPending={compact.isPending}
-            onPress={() => compact.mutate({})}
+            isPending={compact.isPending || compacting}
+            onPress={() => compact.mutate()}
             size="sm"
             variant="secondary">
             <Archive className="size-3.5" />

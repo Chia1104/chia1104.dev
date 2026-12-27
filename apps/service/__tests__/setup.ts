@@ -35,8 +35,6 @@ stubTestEnv({
   CAPTCHA_SECRET_KEY: "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe",
   CACHE_PROVIDER: "auto",
   CACHE_URI: "redis://localhost:6379",
-  WORKFLOW_TARGET_WORLD: "@workflow/world-postgres",
-  WORKFLOW_POSTGRES_URL: "postgres://postgres:password@localhost:5432/test",
   INTERNAL_WORKFLOW_SERVICE_ENDPOINT: "http://workflow.test",
   INTERNAL_WORKFLOW_SERVICE_TOKEN: "w".repeat(32),
 });

@@ -26,11 +26,6 @@ export const env = createEnv({
     TIMEOUT_MS: NumericStringSchema,
     AI_GATEWAY_API_KEY: z.string().optional(),
     FIRECRAWL_API_KEY: z.string().min(1),
-    /** Without this the SDK silently uses the on-disk local world. */
-    WORKFLOW_TARGET_WORLD: z.string().min(1),
-    WORKFLOW_POSTGRES_URL: z.url().optional(),
-    WORKFLOW_POSTGRES_JOB_PREFIX: z.string().min(1).optional(),
-    WORKFLOW_POSTGRES_MAX_POOL_SIZE: NumericStringSchema.optional(),
     /** Authenticates queue mutations sent to `apps/workflow`. */
     INTERNAL_WORKFLOW_SERVICE_TOKEN: z.string().min(32),
   },
@@ -49,11 +44,6 @@ export const env = createEnv({
     TIMEOUT_MS: process.env.TIMEOUT_MS || "10000",
     AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
     FIRECRAWL_API_KEY: process.env.FIRECRAWL_API_KEY,
-    WORKFLOW_TARGET_WORLD: process.env.WORKFLOW_TARGET_WORLD,
-    WORKFLOW_POSTGRES_URL: process.env.WORKFLOW_POSTGRES_URL,
-    WORKFLOW_POSTGRES_JOB_PREFIX: process.env.WORKFLOW_POSTGRES_JOB_PREFIX,
-    WORKFLOW_POSTGRES_MAX_POOL_SIZE:
-      process.env.WORKFLOW_POSTGRES_MAX_POOL_SIZE,
     INTERNAL_WORKFLOW_SERVICE_TOKEN:
       process.env.INTERNAL_WORKFLOW_SERVICE_TOKEN,
   },

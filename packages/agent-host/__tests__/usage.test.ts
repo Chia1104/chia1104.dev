@@ -28,23 +28,13 @@ const usage = (overrides: Partial<Usage> = {}): Usage => ({
   output: 300,
   cacheRead: 8000,
   cacheWrite: 0,
-  reasoning: 120,
-  totalTokens: 9500,
-  cost: {
-    input: 0.0012,
-    output: 0.0015,
-    cacheRead: 0.0008,
-    cacheWrite: 0,
-    total: 0.0035,
-  },
+  cost: 0.0035,
   ...overrides,
 });
 
 const call = {
   userId: "user-1",
   sessionId: "session-1",
-  runId: "run-1",
-  entryId: "entry-1",
   kind: "writing",
   source: AgentUsageSource.Turn,
   providerId: AgentProvider.Gateway,
@@ -119,8 +109,6 @@ describe("recordAgentUsage", () => {
     expect(repo.insertAgentUsage).toHaveBeenCalledExactlyOnceWith(db, {
       userId: "user-1",
       sessionId: "session-1",
-      runId: "run-1",
-      entryId: "entry-1",
       kind: "writing",
       source: AgentUsageSource.Turn,
       providerId: AgentProvider.Gateway,
@@ -130,7 +118,6 @@ describe("recordAgentUsage", () => {
       output: 300,
       cacheRead: 8000,
       cacheWrite: 0,
-      reasoning: 120,
       costMicros: 3500,
     });
   });
@@ -145,9 +132,7 @@ describe("recordAgentUsage", () => {
         output: 0,
         cacheRead: 0,
         cacheWrite: 0,
-        reasoning: undefined,
-        totalTokens: 0,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        cost: 0,
       }),
     });
 
@@ -162,13 +147,7 @@ describe("recordAgentUsage", () => {
       recordAgentUsage(db, {
         ...call,
         usage: usage({
-          cost: {
-            input: 0,
-            output: 0,
-            cacheRead: 0,
-            cacheWrite: 0,
-            total: -0.01,
-          },
+          cost: -0.01,
         }),
       })
     ).resolves.toBeUndefined();

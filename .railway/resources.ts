@@ -34,7 +34,7 @@ export const createParadeDbResources = ({
 }) => {
   const storage = createManagedVolume(volumeName);
   const database = service(serviceName, {
-    source: image("paradedb/paradedb:latest"),
+    source: image("paradedb/paradedb:0.28.1-pg18"),
     start:
       '/bin/sh -c "unset PGHOST; unset PGPORT; exec docker-entrypoint.sh postgres --port=5432 -c listen_addresses=*"',
     replicas: { [region]: 1 },
@@ -110,6 +110,8 @@ export const createApiEnv = () => ({
   DATABASE_URL: preserve(),
   ENV: preserve(),
   FIRECRAWL_API_KEY: preserve(),
+  GUARD_PROVIDER: preserve(),
+  GUARD_API_KEY: preserve(),
   GITHUB_CLIENT_ID: preserve(),
   GITHUB_CLIENT_SECRET: preserve(),
   GOOGLE_CLIENT_ID: preserve(),
@@ -138,10 +140,6 @@ export const createApiEnv = () => ({
   STEAM_API_KEY: preserve(),
   STEAM_ID: preserve(),
   TMDB_ACCESS_TOKEN: preserve(),
-  WORKFLOW_POSTGRES_JOB_PREFIX: preserve(),
-  WORKFLOW_POSTGRES_URL: preserve(),
-  WORKFLOW_POSTGRES_WORKER_CONCURRENCY: preserve(),
-  WORKFLOW_TARGET_WORLD: preserve(),
   OTEL_EXPORTER_OTLP_ENDPOINT: preserve(),
   OTEL_EXPORTER_OTLP_HEADERS: preserve(),
   OTEL_EXPORTER_OTLP_PROTOCOL: preserve(),

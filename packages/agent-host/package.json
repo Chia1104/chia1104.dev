@@ -9,17 +9,13 @@
       "types": "./src/config.ts",
       "default": "./src/config.ts"
     },
+    "./conversations": {
+      "types": "./src/conversations.ts",
+      "default": "./src/conversations.ts"
+    },
     "./credentials": {
       "types": "./src/credentials.ts",
       "default": "./src/credentials.ts"
-    },
-    "./execution": {
-      "types": "./src/execution.ts",
-      "default": "./src/execution.ts"
-    },
-    "./report-triage": {
-      "types": "./src/report-triage.ts",
-      "default": "./src/report-triage.ts"
     },
     "./feed-summary": {
       "types": "./src/feed-summary.ts",
@@ -36,6 +32,14 @@
     "./quota": {
       "types": "./src/quota.ts",
       "default": "./src/quota.ts"
+    },
+    "./report-triage": {
+      "types": "./src/report-triage.ts",
+      "default": "./src/report-triage.ts"
+    },
+    "./runtime": {
+      "types": "./src/runtime.ts",
+      "default": "./src/runtime.ts"
     },
     "./tasks": {
       "types": "./src/tasks.ts",
@@ -69,11 +73,16 @@
     "@chia/service-kit": "workspace:*",
     "@chia/utils": "workspace:*",
     "@chia/workflow-control": "workspace:*",
+    "@chia1104/motoko-core": "catalog:agent",
+    "@chia1104/motoko-durable": "catalog:agent",
+    "@chia1104/motoko-store-postgres": "catalog:agent",
+    "@chia1104/motoko-wire": "catalog:agent",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@chia/test": "workspace:*",
     "@chiastack/tsconfig": "catalog:chiastack",
+    "@earendil-works/pi-ai": "catalog:agent",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:testing-library"

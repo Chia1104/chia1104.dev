@@ -1,11 +1,8 @@
+import { motokoEventSchema } from "@chia1104/motoko-wire";
 import { asyncIteratorObject, oc } from "@orpc/contract";
 import * as z from "zod";
 
-import {
-  agentAttachmentInputSchema,
-  agentWireEventSchema,
-} from "@chia/agent-runtime/wire/schema";
-import { AgentApprovalStatus } from "@chia/db/schema";
+import { agentAttachmentInputSchema } from "@chia/agent-runtime/attachment";
 
 import { feedDraftSchema } from "../feeds/feeds.contract";
 import { withMetaSchema } from "../shared/schema";
@@ -58,17 +55,6 @@ export type AgentUsageStanding = z.infer<typeof agentUsageStandingSchema>;
  */
 const toolTierSchema = z.string();
 
-/**
- * A live durable run: `Running` is a turn executing; `Waiting` is a run whose turn ended and
- * whose row is about to close.
- */
-export const AgentRunState = {
-  Running: "running",
-  Waiting: "waiting",
-} as const;
-
-export type AgentRunState = (typeof AgentRunState)[keyof typeof AgentRunState];
-
 export const agentSessionSummarySchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
@@ -91,44 +77,14 @@ export const agentSessionDetailSchema = z.object({
     /** The kind's effective default as of this read; an operator may change it at any time. */
     defaultModel: agentModelRefSchema,
     thinkingLevel: thinkingLevelSchema,
-    activeToolNames: z.array(z.string()).nullable(),
     autoApprove: z.array(toolTierSchema),
   }),
   /** Writing-agent state: the shared drafts this session has worked on, most recent first. */
   drafts: z.array(feedDraftSchema).optional(),
-  /** Live durable run, or `null`. */
-  run: z
-    .object({
-      id: z.string(),
-      status: z.enum(AgentRunState),
-    })
-    .nullable(),
-  /**
-   * Transcript as wire events so the client uses the same reducer as the live stream. While a
-   * turn runs it stops before that turn; `chat` `{ type: "attach" }` replays from its start.
-   */
-  events: z.array(agentWireEventSchema),
-  /**
-   * Every approval row. The transcript never replays approval events, so the client re-applies
-   * these.
-   */
-  approvals: z.array(
-    z.object({
-      toolCallId: z.string(),
-      toolName: z.string(),
-      args: z.unknown().optional(),
-      status: z.enum(AgentApprovalStatus),
-      comment: z.string().optional(),
-    })
-  ),
   stats: z.object({
-    messageCount: z.number(),
-    /** Estimated tokens the next provider request will carry on the active branch. */
+    /** Estimated tokens the next provider request will carry. */
     contextTokens: z.number().int().nonnegative(),
-    /**
-     * Whether `compact` would condense anything. A short conversation has nothing to summarise
-     * and `compact` refuses it.
-     */
+    /** Whether `compact` would condense anything; a short conversation has nothing to summarise. */
     compactable: z.boolean(),
     /** Every token processed by provider and compaction calls across the session. */
     totalTokens: z.number(),
@@ -138,7 +94,7 @@ export const agentSessionDetailSchema = z.object({
 
 /** The caller's own standing. Any session-bearing tier, guests included; nothing kind-specific. */
 export const getAgentUsageContract = oc
-  .errors({ UNAUTHORIZED: {}, SERVICE_UNAVAILABLE: {} })
+  .errors({ UNAUTHORIZED: {} })
   .output(agentUsageStandingSchema);
 
 export const listAgentSessionsContract = oc
@@ -163,7 +119,6 @@ export const createAgentSessionContract = oc
       model: agentModelRefSchema.optional(),
       thinkingLevel: thinkingLevelSchema.optional(),
       autoApprove: z.array(toolTierSchema).optional(),
-      runtimeConfig: z.record(z.string(), z.json()).optional(),
     })
   )
   .output(agentSessionDetailSchema);
@@ -201,167 +156,125 @@ export const updateAgentSessionSettingsContract = oc
       /** `null` unpins the session so it follows the kind default again. */
       model: agentModelRefSchema.nullable().optional(),
       thinkingLevel: thinkingLevelSchema.optional(),
-      activeToolNames: z.array(z.string()).nullable().optional(),
       autoApprove: z.array(toolTierSchema).optional(),
-      runtimeConfig: z.record(z.string(), z.json()).optional(),
     })
   )
   .output(agentSessionDetailSchema);
 
+/** A session named by a request; its stored kind decides the rest. */
+const sessionInputSchema = z.object({
+  /** Agent kind. Optional while only one is registered. */
+  kind: z.string().optional(),
+  sessionId: z.string(),
+});
+
+const sessionErrors = {
+  UNAUTHORIZED: {},
+  FORBIDDEN: {},
+  NOT_FOUND: {},
+} as const;
+
+/** What anything that starts a run may be refused with. */
+const runErrors = {
+  ...sessionErrors,
+  /** The model is not one the caller may use, or the request is malformed. */
+  BAD_REQUEST: {},
+  /** A run is going, or waits for the operator's decision. */
+  CONFLICT: {},
+  ...quotaExceededError,
+  ...turnCapError,
+} as const;
+
+/** Sending the same one again returns what the first request started. */
+const requestIdSchema = z.string().min(1).max(100);
+
+const startedRunSchema = z.object({ submissionId: z.string() });
+
 /**
- * One prompt or approval in; that turn's wire events out. The message is enqueued durably
- * first, then this request tails the stream — a dropped connection loses the view, never
- * the turn.
+ * Admits a message durably and returns. The answer arrives through `events`, so a dropped
+ * connection loses the view, never the run.
  */
-export const chatAgentContract = oc
+export const submitAgentMessageContract = oc
   .errors({
-    UNAUTHORIZED: {},
-    FORBIDDEN: {},
-    NOT_FOUND: {},
-    BAD_REQUEST: {},
-    /** An undecided approval blocks the next message, and a just-started run needs a retry. */
-    CONFLICT: {},
-    ...quotaExceededError,
-    ...turnCapError,
+    ...runErrors,
+    /** The kind's guard turned the message away; nothing was stored. */
+    UNPROCESSABLE_CONTENT: {},
   })
   .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
-      action: z.discriminatedUnion("type", [
-        z.object({
-          type: z.literal("prompt"),
-          text: z.string().min(1),
-          /** Records the kind validates and hands the model beside the text, e.g. a draft. */
-          attachments: z.array(agentAttachmentInputSchema).max(4).optional(),
-        }),
-        z.object({
-          type: z.literal("command"),
+    sessionInputSchema.extend({
+      requestId: requestIdSchema,
+      /** What was typed; for a command, the line with its name. */
+      text: z.string().min(1),
+      command: z
+        .object({
           name: z.string().min(1).max(100),
           args: z.array(z.string()).max(32),
-          text: z.string().min(1),
-          attachments: z.array(agentAttachmentInputSchema).max(4).optional(),
-        }),
-        z.object({
-          type: z.literal("approve"),
-          toolCallId: z.string(),
-          approved: z.boolean(),
-          comment: z.string().max(1000).optional(),
-        }),
-        /**
-         * Rejoin the running turn from its start. Enqueues nothing; NOT_FOUND when no turn is
-         * running.
-         */
-        z.object({ type: z.literal("attach") }),
-      ]),
+        })
+        .optional(),
+      /** Records the kind validates and hands the model beside the text, e.g. a draft. */
+      attachments: z.array(agentAttachmentInputSchema).max(4).optional(),
     })
   )
-  .output(asyncIteratorObject(agentWireEventSchema));
+  .output(startedRunSchema);
+
+/** Carries on a run that ended without an answer, from where it stopped. */
+export const continueAgentRunContract = oc
+  .errors(runErrors)
+  .input(sessionInputSchema.extend({ requestId: requestIdSchema }))
+  .output(startedRunSchema);
+
+export const agentEventBatchSchema = z.object({
+  events: z.array(motokoEventSchema),
+  /** Resume after this batch; absent while the conversation is empty. */
+  cursor: z.string().optional(),
+});
+
+/**
+ * The conversation as `@chia1104/motoko-wire` folds it: one batch with everything up to now,
+ * then live events until the caller hangs up. With `from`, only what came after that cursor.
+ */
+export const followAgentEventsContract = oc
+  .errors({ ...sessionErrors, BAD_REQUEST: {} })
+  .input(sessionInputSchema.extend({ from: z.string().max(300).optional() }))
+  .output(asyncIteratorObject(agentEventBatchSchema));
 
 export const abortAgentContract = oc
-  .errors({ UNAUTHORIZED: {}, FORBIDDEN: {}, NOT_FOUND: {} })
-  .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
-    })
-  )
-  .output(z.object({ aborted: z.boolean() }));
+  .errors(sessionErrors)
+  .input(sessionInputSchema)
+  .output(z.object({ sessionId: z.string() }));
 
 export const approveAgentToolContract = oc
-  .errors({
-    UNAUTHORIZED: {},
-    FORBIDDEN: {},
-    NOT_FOUND: {},
-    ...quotaExceededError,
-    ...turnCapError,
-  })
+  .errors(runErrors)
   .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
+    sessionInputSchema.extend({
       toolCallId: z.string(),
       approved: z.boolean(),
       comment: z.string().max(1000).optional(),
     })
   )
-  .output(
-    z.object({
-      toolCallId: z.string(),
-      approved: z.boolean(),
-    })
-  );
+  .output(z.object({ toolCallId: z.string(), approved: z.boolean() }));
 
-/**
- * Summarises the older part of the active branch. `CONFLICT` while a turn runs, an approval
- * is undecided, or `stats.compactable` is false. `TIMEOUT` leaves the conversation unchanged.
- */
+/** Asks for the older part of the conversation to be summarised; `events` shows it happen. */
 export const compactAgentSessionContract = oc
-  .errors({
-    UNAUTHORIZED: {},
-    FORBIDDEN: {},
-    NOT_FOUND: {},
-    CONFLICT: {},
-    TIMEOUT: {},
-    ...quotaExceededError,
-  })
-  .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
-      customInstructions: z.string().max(2000).optional(),
-    })
-  )
+  .errors(runErrors)
+  .input(sessionInputSchema)
+  .output(z.object({ sessionId: z.string() }));
+
+/** Rewinds in place to before `messageId`, a message the caller sent. */
+export const rewindAgentSessionContract = oc
+  .errors({ ...sessionErrors, BAD_REQUEST: {}, CONFLICT: {} })
+  .input(sessionInputSchema.extend({ messageId: z.string() }))
   .output(agentSessionDetailSchema);
 
 /**
- * Rewinds in place to `entryId` (a transcript message id). `CONFLICT` while a turn runs or
- * an approval is undecided. `TIMEOUT` leaves the leaf unmoved.
- */
-export const navigateAgentSessionContract = oc
-  .errors({
-    UNAUTHORIZED: {},
-    FORBIDDEN: {},
-    NOT_FOUND: {},
-    CONFLICT: {},
-    TIMEOUT: {},
-    ...quotaExceededError,
-  })
-  .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
-      entryId: z.string(),
-      /** Summarise the branch left behind under the new leaf, so the model keeps the gist. */
-      summarize: z.boolean().optional(),
-    })
-  )
-  .output(agentSessionDetailSchema);
-
-/**
- * Copies into a new session. With `entryId`, `before` a user message stops at its parent;
- * `at` includes the target. Kind state is copied as it stands now.
+ * Copies into a new session: the whole conversation, or up to `messageId`, which is before a
+ * message the caller sent and through a reply. Kind state is copied as it stands now.
  */
 export const forkAgentSessionContract = oc
-  .errors({
-    UNAUTHORIZED: {},
-    FORBIDDEN: {},
-    NOT_FOUND: {},
-    BAD_REQUEST: {},
-    CONFLICT: {},
-  })
+  .errors({ ...sessionErrors, CONFLICT: {} })
   .input(
-    z.object({
-      /** Agent kind. Optional while only one is registered. */
-      kind: z.string().optional(),
-      sessionId: z.string(),
-      entryId: z.string().optional(),
-      position: z.enum(["before", "at"]).optional(),
+    sessionInputSchema.extend({
+      messageId: z.string().optional(),
       title: z.string().max(200).optional(),
     })
   )
@@ -400,6 +313,7 @@ export const listAgentCapabilitiesContract = oc
 export type AgentModelInfo = z.infer<typeof agentModelInfoSchema>;
 export type AgentSessionDetail = z.infer<typeof agentSessionDetailSchema>;
 export type AgentSessionSummary = z.infer<typeof agentSessionSummarySchema>;
+export type AgentEventBatch = z.infer<typeof agentEventBatchSchema>;
 export type AgentDraftPayload = z.infer<typeof feedDraftSchema>;
 
 export const agentContract = {
@@ -409,11 +323,13 @@ export const agentContract = {
     get: getAgentSessionContract,
     delete: deleteAgentSessionContract,
     "settings:update": updateAgentSessionSettingsContract,
-    chat: chatAgentContract,
+    submit: submitAgentMessageContract,
+    continue: continueAgentRunContract,
+    events: followAgentEventsContract,
     abort: abortAgentContract,
     approve: approveAgentToolContract,
     compact: compactAgentSessionContract,
-    navigate: navigateAgentSessionContract,
+    rewind: rewindAgentSessionContract,
     fork: forkAgentSessionContract,
   },
   models: {

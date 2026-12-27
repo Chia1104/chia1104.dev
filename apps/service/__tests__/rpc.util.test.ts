@@ -5,8 +5,8 @@ import { procedureOf } from "../src/utils/rpc.util";
 describe("procedureOf", () => {
   it("names the procedure below the RPC mount", () => {
     expect(procedureOf("/api/v1/rpc/feeds/list")).toBe("feeds.list");
-    expect(procedureOf("/api/v1/rpc/agent/sessions/chat")).toBe(
-      "agent.sessions.chat"
+    expect(procedureOf("/api/v1/rpc/agent/sessions/submit")).toBe(
+      "agent.sessions.submit"
     );
   });
 

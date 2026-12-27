@@ -24,7 +24,7 @@ export const xmlField = (
   attributes: XmlAttributes = {}
 ): string => `${openTag(tag, attributes)}${value}</${tag}>`;
 
-/** A slash command's text; Pi's `formatPromptTemplateInvocation` fills its `$1`, `$ARGUMENTS` and other placeholders. */
+/** A slash command's text, with `$1`, `$2` and `$ARGUMENTS` for what was typed after its name. */
 export interface PromptTemplate {
   name: string;
   description?: string;

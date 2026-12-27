@@ -235,22 +235,15 @@ const taskView = (
       override,
       effective: override ?? definition.defaultModel,
     },
-    prompt: definition.prompt
-      ? {
-          default: definition.prompt.default,
-          override: row?.systemPrompt ?? null,
-        }
-      : null,
-    params: definition.params
-      ? {
-          default: definition.params,
-          override: definedTaskParams(row?.params),
-          effective: {
-            ...definition.params,
-            ...definedTaskParams(row?.params),
-          },
-        }
-      : null,
+    prompt: {
+      default: definition.prompt.default,
+      override: row?.systemPrompt ?? null,
+    },
+    params: {
+      default: definition.params,
+      override: definedTaskParams(row?.params),
+      effective: { ...definition.params, ...definedTaskParams(row?.params) },
+    },
     updatedAt: row?.updatedAt.getTime() ?? null,
   };
 };
@@ -314,8 +307,7 @@ const assertKindModel = (definition: LoadedKind, ref: AgentModelRef): void => {
 
 /** The tiers a kind's tools actually use are the only ones pre-approving means anything for. */
 const assertKindTiers = (definition: LoadedKind, tiers: string[]): void => {
-  const known = new Set(definition.capabilities().tools.map((t) => t.tier));
-  const unknown = tiers.filter((tier) => !known.has(tier));
+  const unknown = tiers.filter((tier) => !definition.agent.tiers.has(tier));
   if (unknown.length > 0) {
     throw badRequest(
       `Unknown tool tier${unknown.length > 1 ? "s" : ""} for "${definition.kind}": ${unknown.join(", ")}.`
@@ -409,12 +401,6 @@ export const createAgentAdminService = (
     async updateTask({ db }, input) {
       const definition = taskOrNotFound(input.id);
       if (input.model) assertTaskModel(input.model);
-      if (input.systemPrompt !== undefined && !definition.prompt) {
-        throw badRequest(`Task "${input.id}" has no prompt to override.`);
-      }
-      if (input.params !== undefined && !definition.params) {
-        throw badRequest(`Task "${input.id}" has no parameters to override.`);
-      }
 
       const row = await upsertAgentTaskConfig(db, input.id, {
         providerId: pairField(input.model, "providerId"),

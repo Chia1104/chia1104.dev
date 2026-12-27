@@ -1,3 +1,4 @@
+import { totalsOf } from "@chia1104/motoko-core";
 import { contentText } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 
@@ -45,7 +46,7 @@ export const completeText = async ({
     await onUsage?.({
       providerId: reply.provider,
       modelId: reply.model,
-      usage: reply.usage,
+      usage: totalsOf(reply.usage),
     });
     if (reply.stopReason === "error") {
       logger.warn(

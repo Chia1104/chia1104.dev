@@ -21,57 +21,41 @@
       "types": "./src/tools.ts",
       "default": "./src/tools.ts"
     },
-    "./wire/schema": {
-      "types": "./src/wire/schema.ts",
-      "default": "./src/wire/schema.ts"
-    },
-    "./wire/fold": {
-      "types": "./src/wire/fold.ts",
-      "default": "./src/wire/fold.ts"
-    },
-    "./wire/replay": {
-      "types": "./src/wire/replay.ts",
-      "default": "./src/wire/replay.ts"
-    },
-    "./compaction": {
-      "types": "./src/compaction.ts",
-      "default": "./src/compaction.ts"
-    },
     "./complete": {
       "types": "./src/complete.ts",
       "default": "./src/complete.ts"
-    },
-    "./maintenance": {
-      "types": "./src/maintenance.ts",
-      "default": "./src/maintenance.ts"
     },
     "./title": {
       "types": "./src/title.ts",
       "default": "./src/title.ts"
     },
-    "./turn": {
-      "types": "./src/turn.ts",
-      "default": "./src/turn.ts"
-    },
-    "./session/entries": {
-      "types": "./src/session/entries.ts",
-      "default": "./src/session/entries.ts"
-    },
-    "./session/tree": {
-      "types": "./src/session/tree.ts",
-      "default": "./src/session/tree.ts"
-    },
-    "./session/pg-repo": {
-      "types": "./src/session/pg-repo.ts",
-      "default": "./src/session/pg-repo.ts"
-    },
-    "./session/usage": {
-      "types": "./src/session/usage.ts",
-      "default": "./src/session/usage.ts"
-    },
     "./system/DO_NOT_USE_OR_YOU_WILL_BE_FIRED": {
       "types": "./src/system/DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ts",
       "default": "./src/system/DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ts"
+    },
+    "./attachment": {
+      "types": "./src/attachment.ts",
+      "default": "./src/attachment.ts"
+    },
+    "./message": {
+      "types": "./src/message.ts",
+      "default": "./src/message.ts"
+    },
+    "./events": {
+      "types": "./src/events.ts",
+      "default": "./src/events.ts"
+    },
+    "./history": {
+      "types": "./src/history.ts",
+      "default": "./src/history.ts"
+    },
+    "./live-channel": {
+      "types": "./src/live-channel.ts",
+      "default": "./src/live-channel.ts"
+    },
+    "./telemetry": {
+      "types": "./src/telemetry.ts",
+      "default": "./src/telemetry.ts"
     }
   },
   "scripts": {
@@ -86,11 +70,12 @@
     "@chia/db": "workspace:*",
     "@chia/observability": "workspace:*",
     "@chia/utils": "workspace:*",
-    "@earendil-works/pi-agent-core": "catalog:agent",
+    "@chia1104/motoko-core": "catalog:agent",
+    "@chia1104/motoko-durable": "catalog:agent",
+    "@chia1104/motoko-wire": "catalog:agent",
     "@earendil-works/pi-ai": "catalog:agent",
     "@opentelemetry/api": "catalog:otel",
     "es-toolkit": "catalog:",
-    "typebox": "catalog:agent",
     "zod": "catalog:"
   },
   "devDependencies": {

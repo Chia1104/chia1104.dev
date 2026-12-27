@@ -1,9 +1,5 @@
+import type { SessionViewItem, ToolItem } from "@chia1104/motoko-wire";
 import type { OrbState } from "thinking-orbs";
-
-import type {
-  AgentViewItem,
-  ToolCallView,
-} from "@chia/agent-runtime/wire/fold";
 
 export type { OrbState };
 
@@ -26,23 +22,25 @@ const lookup = <TValue>(
   key: string
 ): TValue | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
-export const orbStateOfTool = (tool: ToolCallView): OrbState =>
+export const orbStateOfTool = (tool: ToolItem): OrbState =>
   tool.status === "awaiting_approval"
     ? "breathing"
     : (lookup<OrbState>(BY_TOOL, tool.toolName) ??
       lookup<OrbState>(BY_TIER, tool.tier) ??
       "working");
 
+/** Whether a call still has something to happen to it. */
+export const isLiveTool = (tool: ToolItem): boolean =>
+  tool.status !== "ok" && tool.status !== "error" && tool.status !== "aborted";
+
 /** `null` when nothing at the tail is live. */
 export const orbStateOf = (
-  items: readonly AgentViewItem[]
+  items: readonly SessionViewItem[]
 ): OrbState | null => {
   const last = items.at(-1);
   if (!last) return null;
   if (last.kind === "tool") {
-    return last.status === "running" || last.status === "awaiting_approval"
-      ? orbStateOfTool(last)
-      : null;
+    return isLiveTool(last) ? orbStateOfTool(last) : null;
   }
   if (last.kind === "assistant" && last.streaming) {
     return last.text ? "composing" : "solving";

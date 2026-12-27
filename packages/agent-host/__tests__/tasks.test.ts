@@ -79,53 +79,6 @@ describe("resolveAgentTask", () => {
     expect(logger.warn).toHaveBeenCalledOnce();
   });
 
-  it("uses the session's model for a session-bound task, and only then resolves it", async () => {
-    const { createAgentModels } = await import("@chia/agent-runtime/models");
-    const { AgentTaskId, resolveAgentTask } = await import("../src/tasks");
-    const models = createAgentModels();
-    const sessionModel = models.getModel(
-      AgentProvider.Gateway,
-      "anthropic/claude-sonnet-5"
-    )!;
-    const credentials = { gateway: "byok-gateway-key" };
-    const session = vi.fn(() => ({
-      model: sessionModel,
-      models,
-      credentials,
-    }));
-
-    const followed = await resolveAgentTask(db, AgentTaskId.SessionCompaction, {
-      session,
-    });
-    expect(followed.model).toBe(sessionModel);
-    expect(followed.models).toBe(models);
-    expect(followed.credentials).toBe(credentials);
-    expect(followed.systemPrompt).toBeUndefined();
-    expect(followed.params).toBeUndefined();
-
-    session.mockClear();
-    repo.getAgentTaskConfig.mockResolvedValue(
-      row({
-        taskId: AgentTaskId.SessionCompaction,
-        providerId: AgentProvider.Gateway,
-        modelId: "anthropic/claude-haiku-4.5",
-      })
-    );
-    const pinned = await resolveAgentTask(db, AgentTaskId.SessionCompaction, {
-      session,
-    });
-    expect(pinned.model.id).toBe("anthropic/claude-haiku-4.5");
-    expect(pinned.credentials).toEqual({});
-    expect(session).not.toHaveBeenCalled();
-  });
-
-  it("refuses a session-bound task with no session to follow", async () => {
-    const { AgentTaskId, resolveAgentTask } = await import("../src/tasks");
-    await expect(
-      resolveAgentTask(db, AgentTaskId.SessionBranchSummary)
-    ).rejects.toThrow(/no session/);
-  });
-
   it("admits only house gateway models as a pin", async () => {
     const { assertAgentTaskModel } = await import("../src/tasks");
     expect(() =>

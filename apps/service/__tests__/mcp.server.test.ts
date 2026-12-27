@@ -1,3 +1,4 @@
+import type { MotokoEvent } from "@chia1104/motoko-wire";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -42,7 +43,14 @@ const fakeApi = (overrides: object = {}): McpApi =>
       "draft:revisions": vi.fn(),
       "draft:restore": vi.fn(),
     },
-    agent: { sessions: { create: vi.fn(), chat: vi.fn(), get: vi.fn() } },
+    agent: {
+      sessions: {
+        create: vi.fn(),
+        submit: vi.fn(),
+        get: vi.fn(),
+        events: vi.fn(),
+      },
+    },
     ...overrides,
   }) as never;
 
@@ -213,19 +221,11 @@ describe("mcp server", () => {
     expect(JSON.parse(textOf(result))).toEqual({ feedId: 7, published: true });
   });
 
-  it("returns as soon as the writing turn has started and releases the stream", async () => {
-    const returned = vi.fn();
-    const events = {
-      next: vi.fn().mockResolvedValue({
-        done: false,
-        value: { type: "run:start", sessionId: "s1" },
-      }),
-      return: returned,
-    };
+  it("returns once the prompt is submitted, without waiting for the answer", async () => {
     const create = vi.fn().mockResolvedValue({ session: { id: "s1" } });
-    const chat = vi.fn().mockResolvedValue(events);
+    const submit = vi.fn().mockResolvedValue({ submissionId: "sub-1" });
     const client = await connect(
-      fakeApi({ agent: { sessions: { create, chat, get: vi.fn() } } })
+      fakeApi({ agent: { sessions: { create, submit } } })
     );
 
     const result = await client.callTool({
@@ -234,16 +234,13 @@ describe("mcp server", () => {
     });
 
     expect(create).toHaveBeenCalledWith({ kind: "writing", title: "catalogs" });
-    expect(chat).toHaveBeenCalledWith({
+    expect(submit).toHaveBeenCalledWith({
       kind: "writing",
       sessionId: "s1",
-      action: {
-        type: "prompt",
-        text: "Write about pnpm catalogs",
-        attachments: undefined,
-      },
+      requestId: expect.any(String),
+      text: "Write about pnpm catalogs",
+      attachments: undefined,
     });
-    expect(returned).toHaveBeenCalled();
     expect(JSON.parse(textOf(result))).toMatchObject({
       sessionId: "s1",
       draftId: null,
@@ -253,21 +250,13 @@ describe("mcp server", () => {
   });
 
   it("hands a post's draft to the agent as an attachment on the prompt", async () => {
-    const returned = vi.fn();
-    const events = {
-      next: vi.fn().mockResolvedValue({
-        done: false,
-        value: { type: "run:start", sessionId: "s1" },
-      }),
-      return: returned,
-    };
     const open = vi.fn().mockResolvedValue({ id: 9 });
     const create = vi.fn().mockResolvedValue({ session: { id: "s1" } });
-    const chat = vi.fn().mockResolvedValue(events);
+    const submit = vi.fn().mockResolvedValue({ submissionId: "sub-1" });
     const client = await connect(
       fakeApi({
         feeds: { "draft:open": open },
-        agent: { sessions: { create, chat, get: vi.fn() } },
+        agent: { sessions: { create, submit } },
       })
     );
 
@@ -277,70 +266,70 @@ describe("mcp server", () => {
     });
 
     expect(open).toHaveBeenCalledWith({ feedId: 5 });
-    expect(chat).toHaveBeenCalledWith({
-      kind: "writing",
-      sessionId: "s1",
-      action: {
-        type: "prompt",
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
         text: "Tighten the intro",
         attachments: [{ type: "draft", id: 9 }],
-      },
-    });
+      })
+    );
     expect(JSON.parse(textOf(result))).toMatchObject({ draftId: 9 });
   });
 
-  it("reports awaiting_approval ahead of the run state and the last reply", async () => {
-    const get = vi.fn().mockResolvedValue({
-      session: { id: "s1", title: "catalogs" },
-      run: { id: "r1", status: "waiting" },
-      drafts: [{ id: 9, slug: "pnpm-catalogs", revision: 2, translations: {} }],
-      approvals: [
-        { toolCallId: "c1", toolName: "commit_draft", status: "pending" },
-        { toolCallId: "c0", toolName: "commit_draft", status: "approved" },
-      ],
-      events: [
-        { type: "assistant:end", messageId: "m1", text: "first" },
-        { type: "assistant:end", messageId: "m2", text: "Draft is ready." },
-      ],
-    });
-    const client = await connect(
-      fakeApi({
-        agent: { sessions: { create: vi.fn(), chat: vi.fn(), get } },
-      })
-    );
+  it("folds the conversation into a status, the calls that wait and the last reply", async () => {
+    const statusOf = async (events: MotokoEvent[], drafts?: object[]) => {
+      const closed = vi.fn();
+      const follow = vi.fn(async () =>
+        (async function* () {
+          try {
+            yield { events, cursor: "c" };
+            throw new Error("The status waited for live events.");
+          } finally {
+            closed();
+          }
+        })()
+      );
+      const get = vi.fn().mockResolvedValue({
+        session: { id: "s1", title: "catalogs" },
+        drafts,
+      });
+      const client = await connect(
+        fakeApi({ agent: { sessions: { get, events: follow } } })
+      );
+      const result = await client.callTool({
+        name: "writing_status",
+        arguments: { sessionId: "s1" },
+      });
+      expect(closed).toHaveBeenCalledOnce();
+      return JSON.parse(textOf(result));
+    };
 
-    const result = await client.callTool({
-      name: "writing_status",
-      arguments: { sessionId: "s1" },
-    });
-
-    expect(JSON.parse(textOf(result))).toMatchObject({
+    await expect(
+      statusOf(
+        [
+          { type: "run:start" },
+          {
+            type: "assistant:end",
+            messageId: "m1",
+            text: "Draft is ready.",
+            stopReason: "toolUse",
+          },
+          {
+            type: "approval:request",
+            toolCallId: "c1",
+            toolName: "commit_draft",
+            tier: "commit",
+            args: {},
+          },
+        ],
+        [{ id: 9, slug: "pnpm-catalogs" }]
+      )
+    ).resolves.toMatchObject({
       status: "awaiting_approval",
       pendingApprovals: [{ toolCallId: "c1", toolName: "commit_draft" }],
       lastReply: "Draft is ready.",
       drafts: [{ id: 9, slug: "pnpm-catalogs" }],
     });
-  });
-
-  it("reports a run parked on the message hook as idle", async () => {
-    const get = vi.fn().mockResolvedValue({
-      session: { id: "s1", title: null },
-      run: { id: "r1", status: "waiting" },
-      approvals: [],
-      events: [],
-    });
-    const client = await connect(
-      fakeApi({
-        agent: { sessions: { create: vi.fn(), chat: vi.fn(), get } },
-      })
-    );
-
-    const result = await client.callTool({
-      name: "writing_status",
-      arguments: { sessionId: "s1" },
-    });
-
-    expect(JSON.parse(textOf(result))).toMatchObject({
+    await expect(statusOf([])).resolves.toMatchObject({
       status: "idle",
       drafts: [],
       lastReply: null,
@@ -353,7 +342,7 @@ describe("mcp server", () => {
       .mockRejectedValue(new ORPCError("NOT_FOUND", { message: "gone" }));
     const client = await connect(
       fakeApi({
-        agent: { sessions: { create: vi.fn(), chat: vi.fn(), get } },
+        agent: { sessions: { get, events: vi.fn() } },
       })
     );
 

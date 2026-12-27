@@ -1,19 +1,18 @@
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+} from "@earendil-works/pi-ai/providers/faux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AgentTurnExecution } from "@chia/agent-runtime/types";
-import type { WritingConfig } from "@chia/agent-writing/config";
-import type { PrepareWritingTurnOptions } from "@chia/agent-writing/runtime";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
 import { CallerTier } from "@chia/auth/tier";
 import type { DB } from "@chia/db/client";
-import type {
-  WritingAgentSessionState,
-  WritingSessionConsolidation,
-} from "@chia/db/repos/agent";
+import type { WritingSessionConsolidation } from "@chia/db/repos/agent";
 import type { FeedDraftRecord } from "@chia/db/repos/drafts";
 import { FeedDraftAuthor, FeedReportStatus } from "@chia/db/schema";
 import { createFakeContentReadPort } from "@chia/test/fixtures/content-read-port";
 
-import { callerOf, db, turnContextOf } from "./kind.fixture";
+import { callerOf, db, runPrepared, sessionRowOf } from "./kind.fixture";
 
 const repo = vi.hoisted(() => ({
   copyWritingSessionDrafts: vi.fn(),
@@ -39,15 +38,16 @@ const reports = vi.hoisted(() => ({
   setFeedReportStatus: vi.fn(async () => true),
 }));
 
-const runtime = vi.hoisted(() => ({
-  prepareWritingTurn: vi.fn<(options: PrepareWritingTurnOptions) => object>(),
+const memories = vi.hoisted(() => ({
+  listActiveAgentLessons: vi.fn(async () => []),
+  listAgentMemoriesBySession: vi.fn(async () => []),
 }));
 
 vi.mock("@chia/db/repos/agent", () => repo);
 vi.mock("@chia/db/repos/drafts", () => drafts);
 vi.mock("@chia/db/repos/feed-reports", () => reports);
-vi.mock("@chia/agent-writing/runtime", () => runtime);
-const { createWritingAgentExecutor, createWritingAgentKind } =
+vi.mock("@chia/db/repos/agent/memory", () => memories);
+const { createWritingAgentExecutor, writingAgentAdmitter: kind } =
   await import("../src/writing");
 
 const caller = callerOf(CallerTier.Root, "author");
@@ -77,8 +77,24 @@ const openDraft = vi.fn(async ({ feedId }: { feedId?: number }) => ({
 }));
 const listDrafts = vi.fn(async () => [record(7)]);
 
-describe("createWritingAgentKind state", () => {
-  const kind = createWritingAgentKind();
+describe("the writing kind", () => {
+  const admit = (
+    attachments: AgentAttachmentInput[],
+    options: {
+      userId?: string;
+      command?: { name: string; args: string[] };
+    } = {}
+  ) =>
+    kind.admit({
+      caller: { ...caller, userId: options.userId ?? caller.userId },
+      db,
+      row: sessionRowOf(),
+      state: { sessionId: "session-1", drafts: [] },
+      config: {},
+      text: "Look at this",
+      command: options.command,
+      attachments,
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -124,24 +140,10 @@ describe("createWritingAgentKind state", () => {
     });
   });
 
-  it("admits a draft attachment the caller owns and records it against the session", async () => {
+  it("describes an attached draft or selection to the model, and records the draft once sent", async () => {
     drafts.getFeedDraft.mockResolvedValue(record(7));
 
-    await kind.state.attach?.(caller, db, "session-1", [
-      { type: "draft", id: 7 },
-    ]);
-
-    expect(repo.touchWritingSessionDrafts).toHaveBeenCalledWith(
-      db,
-      "session-1",
-      [{ draftId: 7 }]
-    );
-  });
-
-  it("admits a selection from a draft the caller owns and records that draft once", async () => {
-    drafts.getFeedDraft.mockResolvedValue(record(7));
-
-    await kind.state.attach?.(caller, db, "session-1", [
+    const { delivered, message } = await admit([
       { type: "draft", id: 7 },
       {
         type: "selection",
@@ -156,11 +158,26 @@ describe("createWritingAgentKind state", () => {
       },
     ]);
 
+    expect(message.context).toContain("Selected words");
+    expect(message.attachments?.map(({ label }) => label)).toEqual([
+      "Draft #7",
+      "Draft #7 · zh-TW · lines 2–3",
+    ]);
+    expect(repo.touchWritingSessionDrafts).not.toHaveBeenCalled();
+    await delivered?.();
     expect(repo.touchWritingSessionDrafts).toHaveBeenCalledWith(
       db,
       "session-1",
-      [{ draftId: 7 }]
+      [{ draftId: 7, lastSeenRevision: 3 }]
     );
+  });
+
+  it("expands a command for the model and shows what the operator typed", async () => {
+    const { message } = await admit([], {
+      command: { name: "new-post", args: ["durable", "agents"] },
+    });
+    expect(message.prompt).toContain("Write a new post about: durable agents");
+    expect(message.text).toBe("Look at this");
   });
 
   it("admits a report that exists without touching its status", async () => {
@@ -168,20 +185,18 @@ describe("createWritingAgentKind state", () => {
       id: 3,
       status: FeedReportStatus.Open,
     });
-    await kind.state.attach?.(caller, db, "session-1", [
-      { type: "report", id: 3 },
-    ]);
+    await admit([{ type: "report", id: 3 }]);
     expect(reports.setFeedReportStatus).not.toHaveBeenCalled();
 
     reports.getFeedReport.mockResolvedValueOnce(undefined);
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [{ type: "report", id: 5 }])
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(admit([{ type: "report", id: 5 }])).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 
   it("refuses a selection from a post or from a draft that is not the caller's", async () => {
     await expect(
-      kind.state.attach?.(caller, db, "session-1", [
+      admit([
         {
           type: "selection",
           text: "Selected words",
@@ -190,9 +205,7 @@ describe("createWritingAgentKind state", () => {
       ])
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(
-      kind.state.attach?.(caller, db, "session-1", [
-        { type: "feed", id: 1, locale: "en" },
-      ])
+      admit([{ type: "feed", id: 1, locale: "en" }])
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     // The repository scopes the read to the caller; a foreign draft comes back as null.
@@ -201,19 +214,12 @@ describe("createWritingAgentKind state", () => {
         id === 7 && userId === "author" ? record(7) : null
     );
     await expect(
-      kind.state.attach?.(
-        { ...caller, userId: "someone-else" },
-        db,
-        "session-1",
-        [{ type: "draft", id: 7 }]
-      )
+      admit([{ type: "draft", id: 7 }], { userId: "someone-else" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(repo.touchWritingSessionDrafts).not.toHaveBeenCalled();
   });
 });
 
 describe("createWritingAgentExecutor", () => {
-  const done: AgentTurnExecution = { status: "done" };
   const startMemoryConsolidation = vi.fn(async () => "wf-1");
   const cancelWorkflowRun = vi.fn(async () => undefined);
   /** Stands in for every port method the simulated turn never calls. */
@@ -247,23 +253,26 @@ describe("createWritingAgentExecutor", () => {
     startMemoryConsolidation,
     cancelWorkflowRun,
   });
-  const context = turnContextOf<WritingAgentSessionState, WritingConfig>({
-    state: { sessionId: "session-1", drafts: [] },
-    config: {},
-  });
-
-  /** Prepares the turn, lets `turn` stand in for Pi using the ports the kind built, then settles. */
-  const runTurn = async (
-    execution: AgentTurnExecution,
-    turn?: (options: PrepareWritingTurnOptions) => Promise<void>
+  /** Runs what the kind prepared with the model making `calls`, then settles it. */
+  const run = async (
+    calls: { name: string; args: Parameters<typeof fauxToolCall>[1] }[] = [],
+    outcome = { answered: true }
   ) => {
-    runtime.prepareWritingTurn.mockReturnValue({});
-    const prepared = await executor.prepareTurn(context);
-    const [options] = runtime.prepareWritingTurn.mock.lastCall ?? [];
-    if (!options)
-      throw new Error("prepareTurn did not prepare a writing turn.");
-    await turn?.(options);
-    await prepared.settle?.(execution);
+    const prepared = await executor.prepareRun({
+      db,
+      row: sessionRowOf(),
+      config: {},
+    });
+    const events = await runPrepared(prepared, "writing", [
+      ...calls.map(({ args, name }) =>
+        fauxAssistantMessage([fauxToolCall(name, args)], {
+          stopReason: "toolUse",
+        })
+      ),
+      fauxAssistantMessage("Done."),
+    ]);
+    await prepared.settle?.(outcome);
+    return events;
   };
 
   beforeEach(() => {
@@ -276,11 +285,10 @@ describe("createWritingAgentExecutor", () => {
       id === 7 ? record(7) : null
     );
 
-    await runTurn(done, async (options) => {
-      // The volatile context and a tool read the draft; the host must remember revision 3.
-      await options.draft.get(7);
-      await options.draft.open({ feedId: 5 });
-    });
+    await run([
+      { name: "read_draft", args: { draftId: 7 } },
+      { name: "open_draft", args: { feedId: 5 } },
+    ]);
 
     expect(openDraft).toHaveBeenCalledWith({
       db,
@@ -303,7 +311,7 @@ describe("createWritingAgentExecutor", () => {
       new Error("deadlock detected")
     );
 
-    await expect(runTurn(done)).resolves.toBeUndefined();
+    await run();
 
     expect(startMemoryConsolidation).toHaveBeenCalledWith({
       sessionId: "session-1",
@@ -313,12 +321,12 @@ describe("createWritingAgentExecutor", () => {
 
   it("schedules a delayed lesson extraction after a turn, replacing the one waiting", async () => {
     repo.getWritingSessionConsolidation.mockResolvedValue({
-      consolidatedLeafId: null,
+      consolidatedCursor: null,
       consolidatedAt: null,
       consolidationRunId: "wf-0",
     });
 
-    await runTurn(done);
+    await run();
 
     expect(cancelWorkflowRun).toHaveBeenCalledWith("wf-0");
     expect(startMemoryConsolidation).toHaveBeenCalledWith({
@@ -333,13 +341,24 @@ describe("createWritingAgentExecutor", () => {
   });
 
   it("extracts at once when the turn committed, and never after a turn that did not finish", async () => {
-    await runTurn(done, async (options) => {
-      await options.content.applyDraft({
-        draftId: 7,
-        expectedHash: "hash",
-        message: "Commit.",
-      });
+    drafts.getFeedDraft.mockResolvedValue({
+      ...record(7),
+      feedId: 5,
+      translations: {
+        "zh-TW": {
+          title: "標題",
+          excerpt: "摘要",
+          description: "描述",
+          content: "內文",
+        },
+      },
     });
+    await run([
+      {
+        name: "commit_draft",
+        args: { draftId: 7, revision: 3, confirmation: "Commit." },
+      },
+    ]);
     expect(startMemoryConsolidation).toHaveBeenCalledWith({
       sessionId: "session-1",
       delayMs: 0,
@@ -347,7 +366,7 @@ describe("createWritingAgentExecutor", () => {
     expect(cancelWorkflowRun).not.toHaveBeenCalled();
 
     startMemoryConsolidation.mockClear();
-    await runTurn({ status: "aborted" });
+    await run([], { answered: false });
     expect(startMemoryConsolidation).not.toHaveBeenCalled();
   });
 });

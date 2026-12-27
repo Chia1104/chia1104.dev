@@ -1,20 +1,16 @@
 import {
   AgentProvider,
   createAgentCatalog,
-  createAgentModels,
   houseModel,
   listModels,
-  NO_ACCESS,
   resolveModel,
   sameModel,
 } from "@chia/agent-runtime/models";
 import type {
-  AgentModel,
   AgentModelAccess,
   AgentModelInfo,
   AgentModelPredicate,
   AgentModelRef,
-  AgentModels,
 } from "@chia/agent-runtime/models";
 import type { AgentSessionDefaults } from "@chia/agent-runtime/types";
 
@@ -39,17 +35,6 @@ export const publicModelPolicy =
   };
 
 export const DEFAULT_PUBLIC_MODEL: AgentModelRef = houseModel("public");
-
-/**
- * Resolves a session's model. Defaults to a credential-free collection, so a native pair with
- * no key fails as `UnknownAgentModelError` instead of billing the house account.
- */
-export const resolvePublicModel = (
-  ref: AgentModelRef,
-  models: AgentModels = createAgentModels(),
-  access: AgentModelAccess = NO_ACCESS,
-  house: AgentModelRef = DEFAULT_PUBLIC_MODEL
-): AgentModel => resolveModel(ref, publicModelPolicy(house), models, access);
 
 /**
  * Validates a selection against the catalogue, not a credential-bearing collection, so

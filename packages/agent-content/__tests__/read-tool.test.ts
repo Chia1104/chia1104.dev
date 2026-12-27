@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import * as z from "zod";
 
-import { getPostSpec, getPostTool } from "../src/tools/read.tool.ts";
+import { toolContext } from "@chia/test/fixtures/agent";
+
+import { getPostTool } from "../src/tools/read.tool.ts";
 import type { ContentReadPort } from "../src/types.ts";
 
 const createContent = (): ContentReadPort => ({
@@ -13,8 +14,7 @@ const createContent = (): ContentReadPort => ({
 
 describe("getPostTool", () => {
   it("requires only a slug in the model-facing schema", () => {
-    // The schema the model is offered is the input side: what it may send.
-    const schema = z.toJSONSchema(getPostSpec.parameters, { io: "input" });
+    const { schema } = getPostTool.jsonSchema;
 
     expect(schema).toMatchObject({
       properties: {
@@ -30,9 +30,7 @@ describe("getPostTool", () => {
     const providerArguments = { slug: "correct-slug", feedId: 1 };
 
     await expect(
-      getPostTool({
-        content,
-      }).execute(providerArguments, { toolCallId: "call-1" })
+      getPostTool.execute(providerArguments, toolContext({ content }))
     ).rejects.toThrow('No post found for slug "correct-slug".');
     expect(content.getPost).toHaveBeenCalledWith({
       slug: "correct-slug",
