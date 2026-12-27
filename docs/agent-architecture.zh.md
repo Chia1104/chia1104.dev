@@ -128,7 +128,7 @@ sequenceDiagram
 
 `submit`、`approve`、`continue` 與 `compact` 通過同樣的檢查：每週 quota、caller 可用的 model，以及 running cap 的空位。Run 進行中或等待 operator 時不接受新訊息。Session 執行時的設定（model、thinking level、輪數與 tool call 上限、tools）隨每則訊息帶入，因此沒有指定 model 的 session 會採用 kind 當下的預設值。
 
-訊息照 operator 輸入的原文儲存，另帶一份只有 model 讀得到、排在原文之後的 `context`：先是 `<context>` 區塊（時間、drafts 狀態、已保存的 memory 與 lessons，以及附件引述的內容），slash command 再加上展開內容的 `<command>` 區塊。`details` 保存給 client 的帶 label 附件。Context 跟著它的訊息留下來，所以每次 request 都是前一次的延伸，provider 的 prompt cache 能持續命中。穩定的文字（規則、skill index、approval posture、作者 profile）是 agent 的 instructions，每個 step 重新建立；Motoko 只把其中變動的部分送給 model。
+訊息照 operator 輸入的原文儲存，另帶一份只有 model 讀得到、排在原文之後的 `context`：先是 `<context-…>` 區塊（時間、drafts 狀態、已保存的 memory 與 lessons，以及附件引述的內容），slash command 再加上展開內容的 `<command-…>` 區塊。同一則訊息的標籤共用一個隨機後綴，引述的讀者文字或網頁因此無法提前關閉或偽造標籤。`details` 保存給 client 的帶 label 附件。Context 跟著它的訊息留下來，所以每次 request 都是前一次的延伸，provider 的 prompt cache 能持續命中。穩定的文字（規則、skill index、approval posture、作者 profile）是 agent 的 instructions，每個 step 重新建立；Motoko 只把其中變動的部分送給 model。
 
 `requestId` 讓 submission 具冪等性；重送同一個 id 也會重新啟動遺失的 driver。
 
