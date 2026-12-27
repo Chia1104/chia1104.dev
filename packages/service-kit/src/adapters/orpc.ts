@@ -7,7 +7,7 @@ import type { Policy } from "../policies/types";
 
 /**
  * Renders an {@link AppError} as an `ORPCError`. Issues travel in `data.errors`. The HTTP
- * status comes from the handler's `errorStatusMap`, keyed by `code`.
+ * status comes from the handler's `errorStatuses`, keyed by `code`.
  */
 export const toORPCError = (error: AppError): ORPCError<string, unknown> =>
   new ORPCError(error.code, {

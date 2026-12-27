@@ -6,7 +6,7 @@ import * as dbMocks from "@chia/test/mocks/db-feeds";
 import * as guardMocks from "./helpers/guards";
 import { rpc } from "./helpers/rpc";
 
-describe("RPCHandler errorStatusMap", () => {
+describe("RPCHandler errorStatuses", () => {
   beforeEach(() => {
     guardMocks.resetAllGuardMocks();
     dbMocks.resetAllDbMocks();

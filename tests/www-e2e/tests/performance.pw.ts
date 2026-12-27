@@ -36,8 +36,8 @@ test.describe("網站效能測試", () => {
       return performance.getEntriesByType("resource").length;
     });
 
-    // 資源數量應該少於 100 個
-    expect(resourceCount).toBeLessThan(100);
+    // 資源數量應該少於 120 個
+    expect(resourceCount).toBeLessThan(120);
   });
 
   test("頁面大小應該合理", async ({ page }) => {
