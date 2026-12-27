@@ -1,4 +1,4 @@
-import { DocsBody } from "fumadocs-ui/page";
+import { DocsBody } from "fumadocs-ui/layouts/docs/page";
 
 import { cn } from "@chia/ui/utils/cn.util";
 

@@ -40,12 +40,10 @@ function MermaidContent({ chart }: { chart: string }) {
   );
   mermaid.initialize({
     startOnLoad: false,
-    securityLevel: "loose",
     fontFamily: "inherit",
-    themeCSS: "margin: 1.5rem auto 0;",
     theme: resolvedTheme === Theme.Dark ? "dark" : "default",
   });
-  const { svg, bindFunctions } = use(
+  const { svg } = use(
     cachePromise(renderCache, `${chart}-${resolvedTheme}`, () => {
       return mermaid.render(id, chart.replaceAll("\\n", "\n"));
     })
@@ -68,11 +66,8 @@ function MermaidContent({ chart }: { chart: string }) {
               <Modal.CloseTrigger />
               <Modal.Body className="overflow-auto p-6">
                 <div
-                  ref={(container) => {
-                    if (container) bindFunctions?.(container);
-                  }}
                   dangerouslySetInnerHTML={{ __html: svg }}
-                  className="flex items-center justify-center [&_svg]:h-auto [&_svg]:w-full"
+                  className="flex items-center justify-center [&_svg]:mt-6 [&_svg]:h-auto [&_svg]:w-full"
                 />
               </Modal.Body>
             </Modal.Dialog>
@@ -81,10 +76,7 @@ function MermaidContent({ chart }: { chart: string }) {
       </Modal>
       <ScrollShadow hideScrollBar>
         <div
-          ref={(container) => {
-            if (container) bindFunctions?.(container);
-          }}
-          className="flex w-max min-w-full items-center justify-center"
+          className="flex w-max min-w-full items-center justify-center [&_svg]:mt-6"
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       </ScrollShadow>
