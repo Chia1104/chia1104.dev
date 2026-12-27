@@ -40,7 +40,8 @@ function MermaidContent({ chart }: { chart: string }) {
   );
   mermaid.initialize({
     startOnLoad: false,
-    fontFamily: "inherit",
+    // Labels are measured on a canvas, which cannot resolve `inherit`.
+    fontFamily: getComputedStyle(document.body).fontFamily,
     theme: resolvedTheme === Theme.Dark ? "dark" : "default",
   });
   const { svg } = use(
