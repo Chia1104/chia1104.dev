@@ -34,7 +34,7 @@ export const createParadeDbResources = ({
 }) => {
   const storage = createManagedVolume(volumeName);
   const database = service(serviceName, {
-    source: image("paradedb/paradedb:latest"),
+    source: image("paradedb/paradedb:0.28.1-pg18"),
     start:
       '/bin/sh -c "unset PGHOST; unset PGPORT; exec docker-entrypoint.sh postgres --port=5432 -c listen_addresses=*"',
     replicas: { [region]: 1 },
