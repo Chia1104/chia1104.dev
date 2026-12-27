@@ -3,12 +3,16 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { BotPose } from "@chia/shaders/bot-pose";
 import { DockMode } from "@chia/ui/dock";
 
 interface ChatDockStore {
   mode: DockMode;
   setMode: (mode: DockMode) => void;
   toggle: () => void;
+  /** What the conversation on show has the agent doing; idle while none is. */
+  pose: BotPose;
+  setPose: (pose: BotPose) => void;
 }
 
 /**
@@ -26,6 +30,8 @@ export const useChatDockStore = create<ChatDockStore>()(
           mode:
             state.mode === DockMode.Closed ? DockMode.Open : DockMode.Closed,
         })),
+      pose: BotPose.Idle,
+      setPose: (pose) => set({ pose }),
     }),
     {
       name: "CHAT_DOCK_STORE",
@@ -33,6 +39,7 @@ export const useChatDockStore = create<ChatDockStore>()(
       // Earlier shapes are dropped; the chat starts closed.
       migrate: () => ({}),
       storage: createJSONStorage(() => sessionStorage),
+      partialize: ({ mode }) => ({ mode }),
       // Rehydrating on mount keeps the server's closed chat and the first client render in step.
       skipHydration: true,
     }

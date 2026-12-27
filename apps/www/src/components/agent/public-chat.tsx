@@ -19,6 +19,7 @@ import { Thread } from "@chia/agent-elements/thread";
 import { CallerTier } from "@chia/auth/tier";
 import enUS from "@chia/i18n/agent-elements/en-US.json";
 import zhTW from "@chia/i18n/agent-elements/zh-TW.json";
+import { AsciiBot } from "@chia/shaders/ascii-bot";
 
 import { client, orpc } from "@/libs/orpc/client";
 import { Locale } from "@/libs/utils/i18n";
@@ -26,6 +27,7 @@ import { useSettingsStore } from "@/stores/settings/store";
 
 import { AccountMenu } from "./account-menu";
 import { ComingSoon } from "./coming-soon";
+import { BotPoseSync, ConversationBot } from "./conversation-bot";
 import { HumanCheck } from "./human-check";
 import { PUBLIC_AGENT_KIND } from "./kind";
 import { SignInRequired } from "./sign-in-required";
@@ -255,16 +257,22 @@ const PublicChatSessions = ({ headerActions }: PublicChatProps) => {
           }}
           onTurnEnd={onTurnEnd}
           sessionId={selectedSessionId}>
+          <BotPoseSync />
           <Thread
             className="px-3"
             empty={
-              <EmptyState
-                description={t("emptyDescription")}
-                suggestions={suggestions}
-                title={t("emptyTitle")}
-              />
+              <>
+                <AsciiBot className="mx-auto mt-[4vh] size-40" />
+                <EmptyState
+                  className="pt-4"
+                  description={t("emptyDescription")}
+                  suggestions={suggestions}
+                  title={t("emptyTitle")}
+                />
+              </>
             }
             renderers={contentToolRenderers}
+            tail={<ConversationBot />}
           />
           <Composer
             attachments={context.length > 0 ? <ComposerContext /> : undefined}

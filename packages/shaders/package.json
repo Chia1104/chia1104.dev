@@ -5,6 +5,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./bot-pose": {
+      "types": "./src/bot-pose.ts",
+      "default": "./src/bot-pose.ts"
+    },
     "./*": {
       "types": "./src/*.tsx",
       "default": "./src/*.tsx"
