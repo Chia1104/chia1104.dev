@@ -8,10 +8,10 @@ import { useHotkey } from "@tanstack/react-hotkeys";
 import { useTranslations } from "next-intl";
 import { useMediaQuery } from "usehooks-ts";
 
+import { AsciiBot } from "@chia/shaders/ascii-bot";
 import { DockActions, DockMode, DockShell } from "@chia/ui/dock";
 import { cn } from "@chia/ui/utils/cn.util";
 
-import { CHBot } from "@/components/commons/ch-bot";
 import { usePathname } from "@/libs/i18n/navigation";
 import { SiteMode, siteModeOf } from "@/shared/site-mode";
 import { useChatDockStore } from "@/stores/chat-dock/store";
@@ -46,6 +46,7 @@ export const ChatDock = () => {
   const mode = useChatDockStore((state) => state.mode);
   const setMode = useChatDockStore((state) => state.setMode);
   const toggle = useChatDockStore((state) => state.toggle);
+  const pose = useChatDockStore((state) => state.pose);
   const isWide = useMediaQuery(DOCK_QUERY, { initializeWithValue: false });
   const isSheet = useMediaQuery(SHEET_QUERY, { initializeWithValue: false });
   const isOpen = mode !== DockMode.Closed;
@@ -75,9 +76,7 @@ export const ChatDock = () => {
   );
   const compactHeader = pageCovered ? (
     <div className="border-border hidden shrink-0 items-center gap-2 border-b px-4 py-3 sm:flex">
-      <span aria-hidden="true" className="flex shrink-0">
-        <CHBot className="size-6 rounded-full" resting />
-      </span>
+      <AsciiBot className="size-7 shrink-0" pose={pose} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium">
         {t("title")}
       </span>

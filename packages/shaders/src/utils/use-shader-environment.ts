@@ -18,7 +18,7 @@ const subscribeReducedMotion = (onChange: () => void) => {
 /**
  * Theme and motion inputs for a shader. `canRender` stays false until hydration, because the
  * server knows no theme and a shader painted with the wrong palette would flash, and until the
- * page is idle, because the shader runtime is megabytes of script.
+ * page is idle, because loading and compiling a shader competes with the page itself.
  */
 const useShaderEnvironment = () => {
   const { resolvedTheme } = useTheme();

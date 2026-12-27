@@ -3,18 +3,19 @@
 import { Button, Kbd, Tooltip, TooltipContent } from "@heroui/react";
 import { useTranslations } from "next-intl";
 
+import { AsciiBot } from "@chia/shaders/ascii-bot";
 import { DockMode } from "@chia/ui/dock";
 
-import { CHBot } from "@/components/commons/ch-bot";
 import { useChatDockStore } from "@/stores/chat-dock/store";
 import { useSettingsStore } from "@/stores/settings/store";
 
-/** The header's way into Gloss; it toggles the same dock as Mod+I. */
+/** The header's way into Fuchikoma; it toggles the same dock as Mod+I. */
 export const ChatLauncher = () => {
   const t = useTranslations("chbot");
   const aiEnabled = useSettingsStore((state) => state.aiEnabled);
   const isOpen = useChatDockStore((state) => state.mode !== DockMode.Closed);
   const toggle = useChatDockStore((state) => state.toggle);
+  const pose = useChatDockStore((state) => state.pose);
 
   if (!aiEnabled) {
     return null;
@@ -30,9 +31,7 @@ export const ChatLauncher = () => {
         onPress={toggle}
         size="sm"
         variant="ghost">
-        <span aria-hidden="true" className="flex">
-          <CHBot className="size-5 rounded-full" resting={isOpen} />
-        </span>
+        <AsciiBot className="size-7" pose={pose} />
       </Button>
       <TooltipContent className="flex items-center gap-2">
         {label}
