@@ -155,7 +155,7 @@ export const ContextUsage = () => {
             className="mt-3 w-full"
             isDisabled={busy || !compactable}
             isPending={compact.isPending || compacting}
-            onPress={() => compact.mutate({})}
+            onPress={() => compact.mutate()}
             size="sm"
             variant="secondary">
             <Archive className="size-3.5" />

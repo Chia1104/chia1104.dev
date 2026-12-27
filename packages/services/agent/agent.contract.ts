@@ -256,12 +256,8 @@ export const approveAgentToolContract = oc
 
 /** Asks for the older part of the conversation to be summarised; `events` shows it happen. */
 export const compactAgentSessionContract = oc
-  .errors({ ...sessionErrors, CONFLICT: {}, ...quotaExceededError })
-  .input(
-    sessionInputSchema.extend({
-      customInstructions: z.string().max(2000).optional(),
-    })
-  )
+  .errors(runErrors)
+  .input(sessionInputSchema)
   .output(z.object({ sessionId: z.string() }));
 
 /** Rewinds in place to before `messageId`, a message the caller sent. */

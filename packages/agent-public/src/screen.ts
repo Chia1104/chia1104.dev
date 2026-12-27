@@ -13,11 +13,19 @@ export interface ScreenedMessage {
   attachments?: readonly AgentAttachmentInput[];
 }
 
-/** A selection's text comes from the client, so it is the visitor's input like the message. */
+/** A selection comes from the client, heading included, so it is the visitor's input like the message. */
 const typedText = (message: ScreenedMessage): string =>
   [
     ...(message.attachments ?? []).flatMap((attachment) =>
-      attachment.type === "selection" ? [attachment.text] : []
+      attachment.type === "selection"
+        ? [
+            ...(attachment.source.type === "feed" &&
+            attachment.source.headingPath
+              ? [attachment.source.headingPath]
+              : []),
+            attachment.text,
+          ]
+        : []
     ),
     message.text,
   ].join("\n\n");

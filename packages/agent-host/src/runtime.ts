@@ -6,9 +6,21 @@ import type {
   SessionRef,
 } from "@chia1104/motoko-durable";
 
+import {
+  accessOf,
+  createAgentModels,
+  UnknownAgentModelError,
+} from "@chia/agent-runtime/models";
+import type {
+  AgentCredentials,
+  AgentModelRef,
+  AgentModels,
+} from "@chia/agent-runtime/models";
 import { limitToolCalls } from "@chia/agent-runtime/tools";
 import type { AgentRunPorts } from "@chia/agent-runtime/tools";
 import type { AgentSession } from "@chia/db/schema";
+
+import type { AgentKindDefinition } from "./kind";
 
 /** What bounds one run of a kind. */
 export interface AgentRunLimits {
@@ -44,6 +56,32 @@ export const runtimeOpener =
       },
       maxRunMs: () => run.limits.maxRunMs,
     });
+
+/**
+ * The models these keys may run under the kind's policy; any other is as good as missing. Asked
+ * again at every request, because a driver may carry other keys than the message that chose the
+ * model, and the gateway falls back to the house's.
+ */
+export const admittedModels = (
+  definition: Pick<AgentKindDefinition<unknown, object>, "models">,
+  credentials: AgentCredentials,
+  house: AgentModelRef
+): AgentModels => {
+  const models = createAgentModels(credentials);
+  const getModel = models.getModel.bind(models);
+  const admits = (ref: AgentModelRef): boolean => {
+    try {
+      definition.models.assert(ref, accessOf(credentials), house);
+      return true;
+    } catch (error) {
+      if (error instanceof UnknownAgentModelError) return false;
+      throw error;
+    }
+  };
+  models.getModel = (providerId, modelId) =>
+    admits({ providerId, modelId }) ? getModel(providerId, modelId) : undefined;
+  return models;
+};
 
 /** Where Motoko keeps the session's conversation. */
 export const conversationRef = (

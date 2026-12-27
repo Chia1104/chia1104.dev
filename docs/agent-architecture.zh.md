@@ -126,7 +126,7 @@ sequenceDiagram
 
 ### 接納
 
-`submit`、`approve` 與 `continue` 通過同樣的檢查：每週 quota、caller 可用的 model，以及 running cap 的空位。Run 進行中或等待 operator 時不接受新訊息。Session 執行時的設定（model、thinking level、輪數上限、tools）隨每則訊息帶入，因此沒有指定 model 的 session 會採用 kind 當下的預設值。
+`submit`、`approve`、`continue` 與 `compact` 通過同樣的檢查：每週 quota、caller 可用的 model，以及 running cap 的空位。Run 進行中或等待 operator 時不接受新訊息。Session 執行時的設定（model、thinking level、輪數上限、tools）隨每則訊息帶入，因此沒有指定 model 的 session 會採用 kind 當下的預設值。
 
 訊息以兩份文字儲存。Model 讀到的是 operator 文字前面加上 `<context>…</context>`：時間、drafts 狀態、已保存的 memory 與 lessons，以及附件引述的內容。`details` 保存原文與帶 label 的附件，client 只會收到這一份。Context 跟著它的訊息留下來，所以每次 request 都是前一次的延伸，provider 的 prompt cache 能持續命中。穩定的文字（規則、skill index、approval posture、作者 profile）是 agent 的 instructions，每個 step 重新建立；Motoko 只把其中變動的部分送給 model。
 
@@ -190,7 +190,7 @@ Kind state 不隨對話做版本控制。Rewind 保留目前的 drafts；fork �
 
 Model ref 同時指明 provider 與該 provider 的 id（`vercel-ai-gateway` + `anthropic/claude-sonnet-5`，或 `anthropic` + `claude-sonnet-5`），因此也指明由誰付費。Gateway 使用 house key，或 caller 自帶的 gateway key；原廠 provider 只存在於 caller 自己的 key 上。
 
-`service` 不解密任何 key：密文隨它啟動的 driver 一起傳遞，只有 step 會讀取，並據此建立 `Models`。每個 domain 擁有自己的 model policy；one-shot task 一律使用 house gateway key。
+`service` 不解密任何 key：密文隨它啟動的 driver 一起傳遞，只有 step 會讀取，並據此建立 `Models`。每次 request 前 step 都以手上的 keys 重新檢查 kind 的 model policy，因此以 caller 的 key 選的 model 不會改用 house key 執行。每個 domain 擁有自己的 model policy；one-shot task 一律使用 house gateway key。
 
 Session row 只在 caller 選過 model 時才指名 model；`null` 表示每則訊息都讀取 kind 當下的預設值，operator 的修改會在下一則訊息生效。Session 指定的 model 已離開 catalogue 或 caller 的 keys 無法使用時，訊息會被拒絕，client 則提供其他選擇。
 

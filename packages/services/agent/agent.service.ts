@@ -140,7 +140,7 @@ export interface AgentKindService {
   /** Asks for a compaction; the events show it start and end. `CONFLICT` as in `submit`. */
   compact(
     caller: AgentServiceCaller,
-    input: { sessionId: string; customInstructions?: string }
+    input: { sessionId: string }
   ): Promise<void>;
 
   /**

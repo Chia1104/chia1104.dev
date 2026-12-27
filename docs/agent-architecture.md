@@ -126,7 +126,7 @@ sequenceDiagram
 
 ### Admission
 
-`submit`, `approve` and `continue` pass the same checks: the weekly quota, a model this caller may use, and a free slot under the running cap. A message is refused while a run is going or waits for the operator. The settings a session runs with (model, thinking level, round limit, tools) go in with each message, so a session that names no model follows the kind's default as it is now.
+`submit`, `approve`, `continue` and `compact` pass the same checks: the weekly quota, a model this caller may use, and a free slot under the running cap. A message is refused while a run is going or waits for the operator. The settings a session runs with (model, thinking level, round limit, tools) go in with each message, so a session that names no model follows the kind's default as it is now.
 
 A message is stored as two texts. The model reads `<context>…</context>` ahead of the operator's words: the clock, the state of the drafts, saved memories and lessons, and what the attachments quote. `details` keeps the words and the labelled attachments, and that is all a client is ever sent. The context stays with its message, so every request extends the one before it and the provider's prompt cache keeps hitting. Stable text (rules, skill index, approval posture, the author's profile) is the agent's instructions, built per step; Motoko sends the model only what changed in it.
 
@@ -190,7 +190,7 @@ Routes using the normal session guard still require a signed-in account. Agent r
 
 A model ref names a provider and that provider's id (`vercel-ai-gateway` + `anthropic/claude-sonnet-5`, or `anthropic` + `claude-sonnet-5`), so it also names who pays. The gateway runs on the house key or, when the caller brought one, on their gateway key; a native provider exists only on the caller's own key. Nothing is inferred from which keys happen to be present.
 
-`Models` is created per caller and step from the request's credentials, and every policy decision receives the same credentials as key presence (`AgentModelAccess`). Native providers are registered only when that caller supplies the key. `service` never decrypts a key: it passes the ciphertext on with the driver it starts, and only the step reads it.
+`Models` is created per caller and step from the request's credentials, and every policy decision receives the same credentials as key presence (`AgentModelAccess`). Native providers are registered only when that caller supplies the key. The step checks the kind's model policy again against the keys it holds before each request, so a model chosen on a caller's key never runs on the house's. `service` never decrypts a key: it passes the ciphertext on with the driver it starts, and only the step reads it.
 
 Each domain owns its model policy, decided per ref and caller. One-shot tasks run on the house gateway key, never on a caller's key.
 

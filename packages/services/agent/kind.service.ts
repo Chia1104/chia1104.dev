@@ -192,7 +192,7 @@ export const createAgentKindService = <TState, TConfig extends object>(
   };
 
   /**
-   * What every run is admitted under, whoever starts it: the quota, a model the caller may use,
+   * What anything that calls the model is admitted under, whoever starts it: the quota, a model the caller may use,
    * and a free slot, which `start` gives back when the conversation takes no run after all.
    */
   const startRun = async <T>(
@@ -430,21 +430,18 @@ export const createAgentKindService = <TState, TConfig extends object>(
 
     abort: (caller, { sessionId }) => stop(caller, sessionId),
 
-    async compact(caller, { customInstructions, sessionId }) {
-      const { db } = caller.context;
-      const { conversation, instance, row } = await openOwned(
-        caller,
-        sessionId
-      );
+    async compact(caller, { sessionId }) {
+      const { row } = await loadOwned(caller, sessionId);
+      const runtime = await openRuntime(definition, host, caller, {
+        sessionId,
+        compaction: true,
+      });
+      const { conversation, instance } = conversationOf(runtime, row);
       const [session] = await instance.listSessions();
       if (session?.status !== "idle") throw conversationBusy();
-      await assertWithinAgentQuota(db, caller);
-      const { defaults } = await loadKindConfig(db, definition);
-      await withConversationErrors(async () => {
-        await conversation.configure({
-          model: motokoModel(settingsOf(row, defaults)),
-        });
-        await conversation.compact({ instructions: customInstructions });
+      await startRun(caller, row, async (settings) => {
+        await conversation.configure({ model: motokoModel(settings) });
+        await conversation.compact();
       });
     },
 

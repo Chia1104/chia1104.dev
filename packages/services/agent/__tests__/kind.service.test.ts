@@ -337,6 +337,10 @@ describe("createAgentKindService", () => {
       model: { providerId: "faux", modelId: "retired" },
     });
     await expect(send()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    // A compaction is billed too, so it is admitted like a run.
+    await expect(
+      service.compact(caller, { sessionId: session.id })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     await expect(
       service.submit(caller, {
@@ -420,6 +424,18 @@ describe("createAgentKindService", () => {
       caller.context.db,
       sessionId,
       forked.session.id
+    );
+  });
+
+  it("takes a running slot for a compaction, and tells the driver it is one", async () => {
+    const { caller, service, startAgentSession } = setup();
+    const { session } = await service.createSession(caller, {});
+
+    await service.compact(caller, { sessionId: session.id });
+
+    expect(quota.claimRunningTurn).toHaveBeenCalledOnce();
+    expect(startAgentSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: session.id, compaction: true })
     );
   });
 

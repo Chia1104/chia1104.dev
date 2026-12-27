@@ -239,10 +239,7 @@ export const useRewindSession = () => {
 export const useCompactSession = () => {
   const { client, kind, sessionId, store } = useContextValue();
   return useMutation({
-    mutationFn: (input: {
-      /** What the summary should keep, added to its prompt. */
-      customInstructions?: string;
-    }) => client.sessions.compact({ sessionId, kind, ...input }),
+    mutationFn: () => client.sessions.compact({ sessionId, kind }),
     onError: (error) => store.getState().reportFailure(error.message),
   });
 };

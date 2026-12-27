@@ -33,6 +33,8 @@ export const agentSessionStartSchema = z.object({
   credentials: encryptedAgentCredentialsSchema.optional(),
   /** The session's first message, for a session that has no title yet. */
   titleFrom: z.string().optional(),
+  /** The work is a compaction between runs, so no run ends with it. */
+  compaction: z.boolean().optional(),
   /**
    * Set by a stop, to the running mark of the run it stops. That run has a driver, which ends it
    * and keeps what was streamed; this one takes over only if the mark is still there after a while.

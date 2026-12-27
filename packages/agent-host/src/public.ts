@@ -32,6 +32,7 @@ import { getFeedById } from "@chia/db/repos/feeds";
 import { isSignedInUser } from "@chia/db/repos/users";
 import { Locale } from "@chia/db/types";
 import { AppError, AppErrorCode } from "@chia/service-kit/errors";
+import { isEnumValue } from "@chia/utils/is";
 
 import type {
   AgentKindAdmitter,
@@ -140,8 +141,14 @@ const assertPublicAttachments = async (
         message: `The public agent takes no "${attachment.source.type}" selections.`,
       });
     }
-    const feedId =
-      attachment.type === "feed" ? attachment.id : attachment.source.id;
+    const { id: feedId, locale } =
+      attachment.type === "feed" ? attachment : attachment.source;
+    // The locale is rendered for the model, so it is one of ours and never free text.
+    if (!isEnumValue(Locale, locale)) {
+      throw new AppError(AppErrorCode.BadRequest, {
+        message: "Unknown locale.",
+      });
+    }
     if (!(await getFeedById(db, { feedId, published: true }))) {
       throw new AppError(AppErrorCode.NotFound, {
         message: `Unknown post: ${feedId}`,

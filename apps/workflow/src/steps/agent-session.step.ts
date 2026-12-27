@@ -9,7 +9,6 @@ import { FatalError, getStepMetadata, RetryableError } from "workflow";
 
 import { loadKindConfig } from "@chia/agent-host/config";
 import { decryptAgentCredentials } from "@chia/agent-host/credentials";
-import { conversationRef } from "@chia/agent-host/runtime";
 import { AgentTaskId, resolveAgentTask } from "@chia/agent-host/tasks";
 import { credentialSourceOf, recordAgentUsage } from "@chia/agent-host/usage";
 import type { AgentCredentials } from "@chia/agent-runtime/models";
@@ -114,6 +113,7 @@ const settledAs = async (
 };
 
 const advanceSession = async ({
+  compaction,
   credentials: encrypted,
   sessionId,
   stalledSince,
@@ -138,12 +138,12 @@ const advanceSession = async ({
 
   const [
     { openAgentConversations },
-    { createAgentModels },
+    { admittedModels, conversationRef },
     { traceAgentRun },
-    { config },
+    { config, defaults },
   ] = await Promise.all([
     import("@chia/agent-host/conversations"),
-    import("@chia/agent-runtime/models"),
+    import("@chia/agent-host/runtime"),
     import("@chia/agent-runtime/telemetry"),
     // Read per step, so an edit in the dashboard reaches the next one.
     loadKindConfig(db, definition),
@@ -161,7 +161,7 @@ const advanceSession = async ({
     // Decrypted when a request needs them: a key that cannot be read ends the run with an error.
     models: () => {
       credentials = decryptAgentCredentials(encrypted, env.AI_AUTH_PRIVATE_KEY);
-      return createAgentModels(credentials);
+      return admittedModels(definition, credentials, defaults);
     },
     // This process drives; what gives the session work goes through the service.
     start: () => undefined,
@@ -192,14 +192,13 @@ const advanceSession = async ({
     const next = await traceAgentRun(sessionId, row.kind, () =>
       takeSteps(runtime, ref)
     );
-    // A compaction asked for between runs has no mark, and no run of its own to settle.
-    const ran = row.runningSince !== null;
+    const marked = row.runningSince !== null;
     await settle?.(
-      next.kind === "done" && ran
+      next.kind === "done" && marked && !compaction
         ? await settledAs(runtime, ref, sessionId)
         : { answered: false }
     );
-    if (next.kind !== "sleep" && ran) {
+    if (next.kind !== "sleep" && marked) {
       await moveAgentSessionRunning(db, sessionId, {
         from: row.runningSince,
         to: null,
