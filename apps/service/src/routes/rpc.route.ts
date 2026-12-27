@@ -17,14 +17,9 @@ import { resolveCaller } from "../guards/caller.guard";
 import { rateLimiterGuard } from "../guards/rate-limiter.guard";
 import { procedureOf, RPC_PREFIX } from "../utils/rpc.util";
 
-/**
- * Chat streams and compact/navigate hold a session lock past TIMEOUT_MS; applying it here
- * 504s the response while the work continues. Paths are after `/api/v1/rpc`.
- */
+/** Streams stay open past TIMEOUT_MS. Paths are after `/api/v1/rpc`. */
 const UNTIMED_PROCEDURE_PATHS = [
-  "/agent/sessions/chat",
-  "/agent/sessions/compact",
-  "/agent/sessions/navigate",
+  "/agent/sessions/events",
   "/feeds/draft:watch",
 ];
 

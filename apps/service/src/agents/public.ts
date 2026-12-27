@@ -1,4 +1,18 @@
-import { createPublicAgentKind } from "@chia/agent-host/public";
+import { createPublicAgentAdmitter } from "@chia/agent-host/public";
+import { resolveGuardProvider } from "@chia/ai/guard/provider";
+import {
+  ContentVisibility,
+  createContentReadPort,
+} from "@chia/services/agent/content-read.port";
+import { getAdminId } from "@chia/utils/config";
 
-/** No execution host; this process serves the session API and never runs a turn. */
-export const publicAgentKind = createPublicAgentKind();
+/** `getAdminId()` is whose posts a visitor may attach, not who is asking. */
+export const publicAgentKind = createPublicAgentAdmitter({
+  createContentPort: ({ db }) =>
+    createContentReadPort({
+      db,
+      authorId: getAdminId(),
+      visibility: ContentVisibility.Public,
+    }),
+  guard: resolveGuardProvider(),
+});

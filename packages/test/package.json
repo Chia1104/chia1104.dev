@@ -44,6 +44,10 @@
     "./fixtures/profile-read-port": {
       "types": "./src/fixtures/profile-read-port.ts",
       "default": "./src/fixtures/profile-read-port.ts"
+    },
+    "./fixtures/agent": {
+      "types": "./src/fixtures/agent.ts",
+      "default": "./src/fixtures/agent.ts"
     }
   },
   "scripts": {
@@ -53,6 +57,10 @@
     "type:check": "tsc --noEmit"
   },
   "dependencies": {
+    "@chia1104/motoko-core": "catalog:agent",
+    "@chia1104/motoko-durable": "catalog:agent",
+    "@chia1104/motoko-wire": "catalog:agent",
+    "@earendil-works/pi-ai": "catalog:agent",
     "vitest": "catalog:testing-library"
   },
   "devDependencies": {

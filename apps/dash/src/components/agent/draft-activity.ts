@@ -63,8 +63,8 @@ export interface SettledDraftCall extends DraftActivity {
 
 /**
  * Records a draft-tier call by its `draftId` argument and returns the call when it settles with
- * a result. Attaching to a running turn replays settled calls, so the caller compares the
- * revision with what it already has before refreshing.
+ * a result. `draft:watch` may have brought the change already, so the caller compares the
+ * revision with what it has before refreshing.
  */
 export const trackDraftToolEvent = (
   event: AgentToolEvent
@@ -79,7 +79,7 @@ export const trackDraftToolEvent = (
     return null;
   }
   const settled = end(event.toolCallId);
-  if (!settled || event.isError || event.aborted) return null;
+  if (!settled || event.status !== "ok") return null;
   const details = draftDetails.safeParse(event.details);
   return details.success ? { ...settled, ...details.data } : settled;
 };

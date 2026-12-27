@@ -158,6 +158,7 @@
     "@chia/services": "workspace:*",
     "@chia/ui": "workspace:*",
     "@chia/utils": "workspace:*",
+    "@chia1104/motoko-wire": "catalog:agent",
     "@heroui/react": "catalog:heroui-v3",
     "@orpc/client": "catalog:orpc",
     "@orpc/contract": "catalog:orpc",

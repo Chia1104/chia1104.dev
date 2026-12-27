@@ -2,19 +2,19 @@
 
 import type { ComponentType } from "react";
 
+import type { ToolItem } from "@chia1104/motoko-wire";
 import { Chip, Disclosure } from "@heroui/react";
 import { Ban, Check, CircleX, LoaderCircle, ShieldAlert } from "lucide-react";
 import { ThinkingOrb } from "thinking-orbs";
 
-import type { ToolCallView } from "@chia/agent-runtime/wire/fold";
 import TextShimmer from "@chia/ui/text-shimmer";
 import { cn } from "@chia/ui/utils/cn.util";
 
 import { useAgentLabels } from "./labels-context.tsx";
-import { orbStateOfTool } from "./orb-state.ts";
+import { isLiveTool, orbStateOfTool } from "./orb-state.ts";
 
 /** Kind-specific view of one tool's result, keyed by tool name. */
-export type ToolRenderer = ComponentType<{ tool: ToolCallView }>;
+export type ToolRenderer = ComponentType<{ tool: ToolItem }>;
 export type ToolRenderers = Readonly<Record<string, ToolRenderer>>;
 
 export const jsonOf = <TValue,>(value: TValue): string | null => {
@@ -27,13 +27,15 @@ export const jsonOf = <TValue,>(value: TValue): string | null => {
 };
 
 const statusMeta = {
+  drafting: { color: "accent", icon: LoaderCircle, spin: true },
+  awaiting_reply: { color: "accent", icon: LoaderCircle, spin: true },
   running: { color: "accent", icon: LoaderCircle, spin: true },
   ok: { color: "success", icon: Check, spin: false },
   error: { color: "danger", icon: CircleX, spin: false },
   aborted: { color: "default", icon: Ban, spin: false },
   awaiting_approval: { color: "warning", icon: ShieldAlert, spin: false },
 } as const satisfies Record<
-  ToolCallView["status"],
+  ToolItem["status"],
   {
     color: "accent" | "danger" | "default" | "success" | "warning";
     icon: ComponentType<{ className?: string }>;
@@ -41,10 +43,12 @@ const statusMeta = {
   }
 >;
 
-export const ToolStatusChip = ({ tool }: { tool: ToolCallView }) => {
+export const ToolStatusChip = ({ tool }: { tool: ToolItem }) => {
   const labels = useAgentLabels();
   const meta = statusMeta[tool.status];
   const label = {
+    drafting: labels.toolRunning,
+    awaiting_reply: labels.toolRunning,
     running: labels.toolRunning,
     ok: labels.toolDone,
     error: labels.toolFailed,
@@ -69,30 +73,32 @@ const JsonBlock = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-export const DefaultToolBody = ({ tool }: { tool: ToolCallView }) => {
+export const DefaultToolBody = ({ tool }: { tool: ToolItem }) => {
   const labels = useAgentLabels();
   const args = jsonOf(tool.args);
   const details = jsonOf(tool.details);
   return (
     <div className="flex flex-col gap-3">
-      {tool.summary ? (
-        <p className="text-muted text-xs">{tool.summary}</p>
-      ) : null}
       {args ? <JsonBlock label={labels.arguments} value={args} /> : null}
       {details ? <JsonBlock label={labels.result} value={details} /> : null}
     </div>
   );
 };
 
+/** What a search that found nothing shows in place of its list. */
+export const NoResults = () => (
+  <p className="text-muted text-xs">{useAgentLabels().noResults}</p>
+);
+
 export interface ToolCallProps {
-  tool: ToolCallView;
+  tool: ToolItem;
   renderers?: ToolRenderers;
   className?: string;
 }
 
 export const ToolCall = ({ className, renderers, tool }: ToolCallProps) => {
   const Body = renderers?.[tool.toolName] ?? DefaultToolBody;
-  const live = tool.status === "running" || tool.status === "awaiting_approval";
+  const live = isLiveTool(tool);
   return (
     <Disclosure
       className={cn("bg-surface border-border rounded-3xl border", className)}>

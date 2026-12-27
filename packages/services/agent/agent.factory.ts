@@ -1,43 +1,20 @@
+import type { LiveChannel, SessionStore } from "@chia1104/motoko-durable";
+
 import { assertAgentKind } from "@chia/agent-host/kind";
-import type {
-  AgentKindDefinition,
-  AgentKindEntry,
-} from "@chia/agent-host/kind";
-import type { AgentCredentials } from "@chia/agent-runtime/models";
+import type { AgentKindAdmitter, AgentKindEntry } from "@chia/agent-host/kind";
 import type { CallerTier } from "@chia/auth/tier";
 import type { EncryptedAgentCredentials } from "@chia/workflow-control/agent-schema";
 
 import type { AgentAdminService } from "./admin";
 import type { AgentKindService } from "./agent.service";
-import type { AgentUsageService } from "./usage";
 
-type LoadedAgentKind = AgentKindDefinition<unknown, object>;
-
-export interface AgentCredentialHost {
-  read(headers: Headers): EncryptedAgentCredentials | undefined;
-  decrypt(credentials: EncryptedAgentCredentials | undefined): AgentCredentials;
-}
-
-export interface AgentRunReadable<T> extends ReadableStream<T> {
-  getTailIndex(): Promise<number>;
-}
-
-export interface AgentRunHandle {
-  readonly exists: Promise<boolean>;
-  readonly status: Promise<string>;
-  getReadable<T>(options?: {
-    namespace?: string;
-    startIndex?: number;
-  }): AgentRunReadable<T>;
-}
-
-export interface AgentRunHost {
-  get(runId: string): AgentRunHandle;
-}
+type LoadedAgentKind = AgentKindAdmitter<unknown, object>;
 
 export interface AgentServiceHost {
-  credentials: AgentCredentialHost;
-  runs: AgentRunHost;
+  /** The keys the caller registered, still encrypted: this process only passes them on. */
+  readCredentials(headers: Headers): EncryptedAgentCredentials | undefined;
+  /** Where Motoko keeps conversations, shared with the process that runs them. */
+  openConversations(): Promise<{ store: SessionStore; live: LiveChannel }>;
 }
 
 export interface CreateAgentFactoryOptions extends AgentServiceHost {
@@ -60,7 +37,6 @@ export interface AgentFactory {
   load(kind: string): Promise<LoadedAgentKind | undefined>;
   create(kind: string): Promise<AgentKindService | undefined>;
   createAdmin(): Promise<AgentAdminService>;
-  createUsage(): Promise<AgentUsageService>;
 }
 
 export const createAgentFactory = (
@@ -95,10 +71,6 @@ export const createAgentFactory = (
     async createAdmin() {
       const { createAgentAdminService } = await import("./admin");
       return createAgentAdminService({ kinds, load });
-    },
-    async createUsage() {
-      const { createAgentUsageService } = await import("./usage");
-      return createAgentUsageService(options.runs);
     },
   };
 };

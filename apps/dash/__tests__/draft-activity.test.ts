@@ -24,17 +24,14 @@ const start = (
 
 const end = (
   toolCallId: string,
-  isError = false,
-  aborted?: true,
+  status: "ok" | "error" | "aborted" = "ok",
   details?: { revision: number }
 ) =>
   ({
     type: "tool:end",
     toolCallId,
     toolName: "write_draft",
-    isError,
-    aborted,
-    summary: "",
+    status,
     details,
   }) as const;
 
@@ -58,9 +55,7 @@ describe("draft activity", () => {
 
     let settled: unknown;
     act(() => {
-      settled = trackDraftToolEvent(
-        end("t1", false, undefined, { revision: 4 })
-      );
+      settled = trackDraftToolEvent(end("t1", "ok", { revision: 4 }));
     });
     expect(settled).toEqual({
       draftId: 7,
@@ -88,9 +83,9 @@ describe("draft activity", () => {
 
   it("clears a failed or aborted call without reporting a change", () => {
     trackDraftToolEvent(start("t1", "draft", { draftId: 7 }));
-    expect(trackDraftToolEvent(end("t1", true))).toBeNull();
+    expect(trackDraftToolEvent(end("t1", "error"))).toBeNull();
     trackDraftToolEvent(start("t2", "draft", { draftId: 7 }));
-    expect(trackDraftToolEvent(end("t2", false, true))).toBeNull();
+    expect(trackDraftToolEvent(end("t2", "aborted"))).toBeNull();
     expect(draftActivityStore.getState().running.size).toBe(0);
   });
 

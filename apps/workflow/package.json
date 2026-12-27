@@ -28,6 +28,8 @@
     "@chia/services": "workspace:*",
     "@chia/utils": "workspace:*",
     "@chia/workflow-control": "workspace:*",
+    "@chia1104/motoko-durable": "catalog:agent",
+    "@earendil-works/pi-ai": "catalog:agent",
     "@hono/zod-validator": "catalog:hono",
     "@opentelemetry/api": "catalog:otel",
     "@t3-oss/env-core": "catalog:env",

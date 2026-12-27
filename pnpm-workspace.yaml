@@ -43,10 +43,13 @@ catalog:
   zod: 4.6.7
 
 catalogs:
+  # Every motoko package shares one version and takes pi-ai at exactly the version it names; upgrade them together.
   agent:
-    "@earendil-works/pi-agent-core": 0.87.1
-    "@earendil-works/pi-ai": 0.87.1
-    typebox: 1.3.34
+    "@chia1104/motoko-core": 0.1.0-beta.1
+    "@chia1104/motoko-durable": 0.1.0-beta.1
+    "@chia1104/motoko-store-postgres": 0.1.0-beta.1
+    "@chia1104/motoko-wire": 0.1.0-beta.1
+    "@earendil-works/pi-ai": 1.11.0
   ai:
     "@ai-sdk/anthropic": 4.0.128
     "@ai-sdk/gateway": 4.0.180
@@ -262,10 +265,7 @@ catalogs:
 linkWorkspacePackages: true
 
 minimumReleaseAgeExclude:
-  - '@earendil-works/pi-agent-core@0.85.1 || 0.87.1'
-  - '@earendil-works/pi-ai@0.85.1 || 0.87.1'
-  - '@earendil-works/pi-telemetry@0.85.1 || 0.87.1'
-  - '@earendil-works/chord@0.85.1 || 0.87.1'
+  - '@chia1104/motoko-*'
 
 strictPeerDependencies: false
 

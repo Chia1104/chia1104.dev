@@ -30,30 +30,59 @@ import {
   toDraftFields,
 } from "./operations.ts";
 
-export interface PgDraftStoreOptions {
-  /** Recorded as the author of every revision this store writes. */
+export interface PgDraftReaderOptions {
+  /** The session whose own edits are not the operator's; a store records it as the author. */
   sessionId: string;
-  /** The drafts' owner; a write to anyone else's draft reads as not found. */
+  /** The drafts' owner; anyone else's draft reads as not found. */
   userId: string;
+}
+
+export interface PgDraftStoreOptions extends PgDraftReaderOptions {
   /** Get-or-create as the host does it, so the agent and the editor share one draft per feed. */
   open(input: { feedId?: number }): Promise<FeedDraftRecord>;
   /** The author's drafts with unapplied work, newest first. */
   list(): Promise<FeedDraftListItem[]>;
 }
 
-/** {@link DraftStore} over the shared `feed_draft` rows, writing as the agent. */
-export class PgDraftStore implements DraftStore {
-  private readonly observed = new ObservedDrafts();
+/** The shared `feed_draft` rows as a session sees them. */
+export class PgDraftReader<
+  TOptions extends PgDraftReaderOptions = PgDraftReaderOptions,
+> {
+  protected readonly observed = new ObservedDrafts();
 
   constructor(
-    private readonly db: DB,
-    private readonly options: PgDraftStoreOptions
+    protected readonly db: DB,
+    protected readonly options: TOptions
   ) {}
 
   get observedRevisions(): ReadonlyMap<number, number> {
     return this.observed.revisions;
   }
 
+  async get(draftId: number): Promise<FeedDraft> {
+    const record = await getFeedDraft(this.db, draftId, this.options.userId);
+    if (!record) throw new DraftNotFoundError(draftId);
+    return this.observed.read(toFeedDraft(record));
+  }
+
+  operatorChangesSince(
+    draftId: number,
+    afterRevision: number
+  ): Promise<DraftChange[]> {
+    return listFeedDraftChangesSince(this.db, {
+      draftId,
+      afterRevision,
+      userId: this.options.userId,
+      exceptSessionId: this.options.sessionId,
+    });
+  }
+}
+
+/** {@link DraftStore} over the shared rows, writing as the agent. */
+export class PgDraftStore
+  extends PgDraftReader<PgDraftStoreOptions>
+  implements DraftStore
+{
   async list(): Promise<FeedDraftSummary[]> {
     const records = await this.options.list();
     return records.map((record) => draftSummary(record, record.updatedAt));
@@ -61,12 +90,6 @@ export class PgDraftStore implements DraftStore {
 
   async open(input: { feedId?: number }): Promise<FeedDraft> {
     return this.observed.read(toFeedDraft(await this.options.open(input)));
-  }
-
-  async get(draftId: number): Promise<FeedDraft> {
-    const record = await getFeedDraft(this.db, draftId, this.options.userId);
-    if (!record) throw new DraftNotFoundError(draftId);
-    return this.observed.read(toFeedDraft(record));
   }
 
   async write(draftId: number, input: DraftWrite): Promise<FeedDraft> {
@@ -142,18 +165,6 @@ export class PgDraftStore implements DraftStore {
         return _exhaustive;
       }
     }
-  }
-
-  operatorChangesSince(
-    draftId: number,
-    afterRevision: number
-  ): Promise<DraftChange[]> {
-    return listFeedDraftChangesSince(this.db, {
-      draftId,
-      afterRevision,
-      userId: this.options.userId,
-      exceptSessionId: this.options.sessionId,
-    });
   }
 }
 

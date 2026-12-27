@@ -16,7 +16,7 @@ export const publicConfigSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "Let signed-in visitors' turns search and read the web. Needs GUARD_PROVIDER on the workflow service; guests never get it."
+      "Let signed-in visitors' turns search and read the web. Needs GUARD_PROVIDER on the service and the workflow service; guests never get it."
     ),
 });
 

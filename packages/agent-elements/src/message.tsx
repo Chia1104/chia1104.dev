@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 
+import type { MessageItem } from "@chia1104/motoko-wire";
 import { Disclosure, Tooltip } from "@heroui/react";
 import { Check, TextQuote } from "lucide-react";
 import { ThinkingOrb } from "thinking-orbs";
 
-import type { TextMessageView } from "@chia/agent-runtime/wire/fold";
-import type { AgentAttachment } from "@chia/agent-runtime/wire/schema";
+import type { AgentAttachment } from "@chia/agent-runtime/attachment";
 import { CopyButton } from "@chia/ui/copy-button";
 import TextShimmer from "@chia/ui/text-shimmer";
 import { cn } from "@chia/ui/utils/cn.util";
@@ -112,7 +112,7 @@ export const UserMessage = ({
   text: string;
   at?: number;
   /** What the operator handed over with the message; the agent read them ahead of the text. */
-  attachments?: TextMessageView["attachments"];
+  attachments?: readonly AgentAttachment[];
   actions?: ReactNode;
   className?: string;
 }) => (
@@ -208,11 +208,7 @@ const ThinkingBlock = ({
   );
 };
 
-export const AssistantThinking = ({
-  message,
-}: {
-  message: TextMessageView;
-}) => {
+export const AssistantThinking = ({ message }: { message: MessageItem }) => {
   if (!message.thinking) return null;
   const streaming = message.streaming && !message.text;
   return (
@@ -231,7 +227,7 @@ export const AssistantMessage = ({
   message,
   showThinking = true,
 }: {
-  message: TextMessageView;
+  message: MessageItem;
   actions?: ReactNode;
   className?: string;
   showThinking?: boolean;

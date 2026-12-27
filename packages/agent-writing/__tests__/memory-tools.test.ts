@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { ContextDetail } from "@chia/ai/embeddings/context";
 import { AgentMemoryKind, AgentMemoryStatus } from "@chia/db/schema";
-import { asJsonValue } from "@chia/utils/json";
+import { toolContext } from "@chia/test/fixtures/agent";
 
+import { createWritingAgent } from "../src/agent.ts";
 import { InMemoryDraftStore } from "../src/draft/memory-draft-store.ts";
 import { InMemoryMemoryPort } from "../src/memory/memory-port.ts";
 import {
@@ -12,13 +13,7 @@ import {
   saveMemoryTool,
   searchMemoryTool,
 } from "../src/tools/memory.tool.ts";
-import {
-  TOOL_INFO_BY_NAME,
-  ToolName,
-  toolInfo,
-} from "../src/tools/registry.ts";
-import { summarizeToolResult } from "../src/tools/summarize.ts";
-import { writingToolSpecs } from "../src/tools/tool-set.ts";
+import { ToolName } from "../src/tools/registry.ts";
 import { WritingToolTier } from "../src/types.ts";
 import type { WritingToolContext } from "../src/types.ts";
 
@@ -33,35 +28,30 @@ const SESSION_ID = "session-1";
 const createContext = (): WritingToolContext & {
   memory: InMemoryMemoryPort;
 } => ({
-  agentSessionId: SESSION_ID,
   content: createFakeContentPort(),
   web: createFakeWebPort(),
   connectors: { github: createFakeGitHubPort() },
   draft: new InMemoryDraftStore(),
   memory: new InMemoryMemoryPort(SESSION_ID),
-  approvedDraftHashes: new Map(),
 });
 
 describe("memory tools", () => {
   it("saves a fact and finds it again by search, then reads it by id", async () => {
     const context = createContext();
 
-    const saved = await saveMemoryTool(context).execute(
+    const saved = await saveMemoryTool.execute(
       {
         title: "pgvector 0.8 adds iterative index scans",
         content: "Set `hnsw.iterative_scan = relaxed_order` on pgvector 0.8+.",
         sourceUrl: "https://github.com/pgvector/pgvector#iterative-index-scans",
       },
-      { toolCallId: "call-1" }
+      toolContext(context)
     );
     expect(saved.details).toMatchObject({ id: 1, kind: AgentMemoryKind.Fact });
-    expect(
-      summarizeToolResult(ToolName.SaveMemory, asJsonValue(saved.details))
-    ).toBe("Saved memory #1.");
 
-    const found = await searchMemoryTool(context).execute(
+    const found = await searchMemoryTool.execute(
       { query: "iterative_scan" },
-      { toolCallId: "call-2" }
+      toolContext(context)
     );
     expect(found.details).toMatchObject({
       query: "iterative_scan",
@@ -76,14 +66,8 @@ describe("memory tools", () => {
     expect(found).toMatchObject({
       text: expect.stringContaining("(#1)"),
     });
-    expect(
-      summarizeToolResult(ToolName.SearchMemory, asJsonValue(found.details))
-    ).toBe('Searched memory for "iterative_scan" (1 hits).');
 
-    const read = await getMemoryTool(context).execute(
-      { id: 1 },
-      { toolCallId: "call-3" }
-    );
+    const read = await getMemoryTool.execute({ id: 1 }, toolContext(context));
     expect(read).toMatchObject({
       text: expect.stringContaining("relaxed_order"),
     });
@@ -97,9 +81,9 @@ describe("memory tools", () => {
   it("tells the model to research when nothing matches, and rejects an unknown id", async () => {
     const context = createContext();
 
-    const found = await searchMemoryTool(context).execute(
+    const found = await searchMemoryTool.execute(
       { query: "nothing" },
-      { toolCallId: "call-1" }
+      toolContext(context)
     );
     expect(found.details).toEqual({
       query: "nothing",
@@ -111,18 +95,18 @@ describe("memory tools", () => {
     });
 
     await expect(
-      getMemoryTool(context).execute({ id: 42 }, { toolCallId: "call-2" })
+      getMemoryTool.execute({ id: 42 }, toolContext(context))
     ).rejects.toThrow("No memory #42");
   });
 
   it("save_memory only ever writes facts; sources have another author", async () => {
     const context = createContext();
-    await saveMemoryTool(context).execute(
+    await saveMemoryTool.execute(
       {
         title: "A decision",
         content: "Use tabs.",
       },
-      { toolCallId: "call-1" }
+      toolContext(context)
     );
     expect(context.memory.all.map((row) => row.kind)).toEqual([
       AgentMemoryKind.Fact,
@@ -133,13 +117,13 @@ describe("memory tools", () => {
   it("propose_lesson writes a pending lesson that may supersede an active one", async () => {
     const context = createContext();
 
-    const proposed = await proposeLessonTool(context).execute(
+    const proposed = await proposeLessonTool.execute(
       {
         title: "Open with the problem, not the tool",
         content: "The first paragraph names the problem the post solves.",
         supersedes: 3,
       },
-      { toolCallId: "call-1" }
+      toolContext(context)
     );
 
     expect(proposed.details).toEqual({
@@ -158,30 +142,27 @@ describe("memory tools", () => {
       sessionId: SESSION_ID,
     });
     await expect(context.memory.listActiveLessons(10)).resolves.toEqual([]);
-    expect(
-      summarizeToolResult(ToolName.ProposeLesson, asJsonValue(proposed.details))
-    ).toBe("Proposed lesson #1 for review.");
   });
 
   it("propose_lesson revising this session's pending proposal replaces it and keeps its chain", async () => {
     const context = createContext();
-    await proposeLessonTool(context).execute(
+    await proposeLessonTool.execute(
       {
         title: "Open with the problem",
         content: "The first paragraph names the problem.",
         supersedes: 3,
       },
-      { toolCallId: "call-1" }
+      toolContext(context)
     );
     // the first proposal is #1; the port numbers rows from 1. Two other sessions backed it.
     for (const row of context.memory.all) row.reinforcements = 2;
-    const revised = await proposeLessonTool(context).execute(
+    const revised = await proposeLessonTool.execute(
       {
         title: "Open with the problem, not the tool",
         content: "The first paragraph names the problem the post solves.",
         supersedes: 1,
       },
-      { toolCallId: "call-2" }
+      toolContext(context)
     );
 
     expect(revised.details).toMatchObject({
@@ -212,21 +193,24 @@ describe("memory tools", () => {
   });
 
   it("is classified as read for retrieval and draft for the writes, and sits before the draft tools", () => {
-    expect(toolInfo(ToolName.SearchMemory).tier).toBe(WritingToolTier.Read);
-    expect(toolInfo(ToolName.GetMemory).tier).toBe(WritingToolTier.Read);
-    expect(toolInfo(ToolName.SaveMemory).tier).toBe(WritingToolTier.Draft);
-    expect(toolInfo(ToolName.ProposeLesson).tier).toBe(WritingToolTier.Draft);
+    const tierOf = (name: ToolName) =>
+      createWritingAgent().tools.find((tool) => tool.name === name)?.tier;
+    expect(tierOf(ToolName.SearchMemory)).toBe(WritingToolTier.Read);
+    expect(tierOf(ToolName.GetMemory)).toBe(WritingToolTier.Read);
+    expect(tierOf(ToolName.SaveMemory)).toBe(WritingToolTier.Draft);
+    expect(tierOf(ToolName.ProposeLesson)).toBe(WritingToolTier.Draft);
 
-    const names = writingToolSpecs.map((spec) => spec.name);
+    const names = createWritingAgent().tools.map((spec) => spec.name);
     expect(names.indexOf(ToolName.SearchMemory)).toBeGreaterThan(
       names.indexOf(ToolName.FetchUrl)
     );
     expect(names.indexOf(ToolName.SaveMemory)).toBeLessThan(
       names.indexOf(ToolName.ReadDraft)
     );
-    const commitTier = Object.entries(TOOL_INFO_BY_NAME)
-      .filter(([, info]) => info.tier === WritingToolTier.Commit)
-      .map(([name]) => name);
+    const agent = createWritingAgent();
+    const commitTier = agent.tools
+      .filter((tool) => agent.policy.requiresApproval(tool.tier, tool.name))
+      .map((tool) => tool.name);
     expect(commitTier).toEqual([ToolName.CommitDraft, ToolName.SetPublished]);
   });
 });
@@ -273,12 +257,9 @@ describe("InMemoryMemoryPort", () => {
       sourceUrl: "https://example.com/long",
     });
 
-    const read = await getMemoryTool({
-      ...createContext(),
-      memory: port,
-    }).execute(
+    const read = await getMemoryTool.execute(
       { id: 1, focusHeadings: ["Section 37"] },
-      { toolCallId: "call-1" }
+      toolContext({ ...createContext(), memory: port })
     );
 
     expect(read.details).toMatchObject({

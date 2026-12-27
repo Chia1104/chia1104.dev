@@ -32,8 +32,6 @@ import {
 } from "./shared";
 import type { AgentModelInfo, TaskAdmin } from "./shared";
 
-const SESSION_MODEL_LABEL = "the session's own model";
-
 /** Edited as effective values; the write is an override only where they differ from the code default. */
 const taskFormSchema = z.object({
   model: modelRefSchema.nullable(),
@@ -46,15 +44,10 @@ type TaskFormValues = z.infer<typeof taskFormSchema>;
 
 const formValuesOf = (task: TaskAdmin): TaskFormValues => ({
   model: task.model.override,
-  prompt: task.prompt ? (task.prompt.override ?? task.prompt.default) : "",
-  maxTokens: task.params?.effective.maxTokens ?? null,
-  temperature: task.params?.effective.temperature ?? null,
+  prompt: task.prompt.override ?? task.prompt.default,
+  maxTokens: task.params.effective.maxTokens ?? null,
+  temperature: task.params.effective.temperature ?? null,
 });
-
-const defaultModelLabel = (
-  model: TaskAdmin["model"]["default"],
-  models: readonly AgentModelInfo[] | undefined
-) => (model === "session" ? SESSION_MODEL_LABEL : modelLabel(model, models));
 
 export const TaskCard = ({
   models,
@@ -88,23 +81,18 @@ export const TaskCard = ({
     update.mutate({
       id: task.id,
       model: values.model,
-      systemPrompt: task.prompt
-        ? prompt === "" || prompt === task.prompt.default
-          ? null
-          : values.prompt
-        : undefined,
-      params: task.params
-        ? {
-            ...(values.maxTokens !== null &&
-              values.maxTokens !== task.params.default.maxTokens && {
-                maxTokens: values.maxTokens,
-              }),
-            ...(values.temperature !== null &&
-              values.temperature !== task.params.default.temperature && {
-                temperature: values.temperature,
-              }),
-          }
-        : undefined,
+      systemPrompt:
+        prompt === "" || prompt === task.prompt.default ? null : values.prompt,
+      params: {
+        ...(values.maxTokens !== null &&
+          values.maxTokens !== task.params.default.maxTokens && {
+            maxTokens: values.maxTokens,
+          }),
+        ...(values.temperature !== null &&
+          values.temperature !== task.params.default.temperature && {
+            temperature: values.temperature,
+          }),
+      },
     });
   });
 
@@ -142,7 +130,7 @@ export const TaskCard = ({
               <div className="flex flex-col gap-1">
                 <Label className="text-xs">Model</Label>
                 <ModelSelect
-                  defaultLabel={defaultModelLabel(task.model.default, models)}
+                  defaultLabel={modelLabel(task.model.default, models)}
                   isDisabled={busy}
                   models={models}
                   onChange={field.onChange}
@@ -150,116 +138,109 @@ export const TaskCard = ({
                 />
                 <Description className="text-xs">
                   A pinned model runs on the house gateway account. Runs on{" "}
-                  {task.model.effective === "session"
-                    ? SESSION_MODEL_LABEL
-                    : modelLabel(task.model.effective, models)}{" "}
-                  today.
+                  {modelLabel(task.model.effective, models)} today.
                 </Description>
               </div>
             )}
           />
 
-          {task.prompt ? (
+          <Controller
+            control={control}
+            name="prompt"
+            render={({ field, fieldState }) => (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">System prompt</Label>
+                  {prompt !== task.prompt.default ? (
+                    <Button
+                      isDisabled={busy}
+                      size="sm"
+                      variant="ghost"
+                      onPress={() =>
+                        setValue("prompt", task.prompt.default, {
+                          shouldDirty: true,
+                        })
+                      }>
+                      Restore default
+                    </Button>
+                  ) : null}
+                </div>
+                <TextArea
+                  aria-label={`${task.label} system prompt`}
+                  className="font-mono text-xs"
+                  disabled={busy}
+                  maxLength={TASK_PROMPT_MAX_CHARS}
+                  onBlur={field.onBlur}
+                  onChange={(event) => field.onChange(event.target.value)}
+                  rows={10}
+                  value={field.value}
+                />
+                <FieldError>{fieldState.error?.message}</FieldError>
+              </div>
+            )}
+          />
+
+          <div className="flex flex-wrap gap-4">
             <Controller
               control={control}
-              name="prompt"
+              name="maxTokens"
               render={({ field, fieldState }) => (
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs">System prompt</Label>
-                    {prompt !== task.prompt?.default ? (
-                      <Button
-                        isDisabled={busy}
-                        size="sm"
-                        variant="ghost"
-                        onPress={() =>
-                          setValue("prompt", task.prompt?.default ?? "", {
-                            shouldDirty: true,
-                          })
-                        }>
-                        Restore default
-                      </Button>
-                    ) : null}
-                  </div>
-                  <TextArea
-                    aria-label={`${task.label} system prompt`}
-                    className="font-mono text-xs"
-                    disabled={busy}
-                    maxLength={TASK_PROMPT_MAX_CHARS}
-                    onBlur={field.onBlur}
-                    onChange={(event) => field.onChange(event.target.value)}
-                    rows={10}
-                    value={field.value}
-                  />
+                <NumberField
+                  aria-label="Max tokens"
+                  isDisabled={busy}
+                  isInvalid={fieldState.invalid}
+                  maxValue={32_768}
+                  minValue={1}
+                  onBlur={field.onBlur}
+                  onChange={(next) =>
+                    field.onChange(Number.isNaN(next) ? null : next)
+                  }
+                  step={1}
+                  value={field.value ?? Number.NaN}>
+                  <Label className="text-xs">Max tokens</Label>
+                  <NumberField.Group>
+                    <NumberField.DecrementButton />
+                    <NumberField.Input className="w-28" />
+                    <NumberField.IncrementButton />
+                  </NumberField.Group>
+                  <Description className="text-xs">
+                    Default: {task.params.default.maxTokens}
+                  </Description>
                   <FieldError>{fieldState.error?.message}</FieldError>
-                </div>
+                </NumberField>
               )}
             />
-          ) : null}
-
-          {task.params ? (
-            <div className="flex flex-wrap gap-4">
-              <Controller
-                control={control}
-                name="maxTokens"
-                render={({ field, fieldState }) => (
-                  <NumberField
-                    aria-label="Max tokens"
-                    isDisabled={busy}
-                    isInvalid={fieldState.invalid}
-                    maxValue={32_768}
-                    minValue={1}
-                    onBlur={field.onBlur}
-                    onChange={(next) =>
-                      field.onChange(Number.isNaN(next) ? null : next)
-                    }
-                    step={1}
-                    value={field.value ?? Number.NaN}>
-                    <Label className="text-xs">Max tokens</Label>
-                    <NumberField.Group>
-                      <NumberField.DecrementButton />
-                      <NumberField.Input className="w-28" />
-                      <NumberField.IncrementButton />
-                    </NumberField.Group>
-                    <Description className="text-xs">
-                      Default: {task.params?.default.maxTokens}
-                    </Description>
-                    <FieldError>{fieldState.error?.message}</FieldError>
-                  </NumberField>
-                )}
-              />
-              <Controller
-                control={control}
-                name="temperature"
-                render={({ field, fieldState }) => (
-                  <NumberField
-                    aria-label="Temperature"
-                    formatOptions={{ maximumFractionDigits: 2 }}
-                    isDisabled={busy}
-                    isInvalid={fieldState.invalid}
-                    maxValue={2}
-                    minValue={0}
-                    onBlur={field.onBlur}
-                    onChange={(next) =>
-                      field.onChange(Number.isNaN(next) ? null : next)
-                    }
-                    step={0.1}
-                    value={field.value ?? Number.NaN}>
-                    <Label className="text-xs">Temperature</Label>
-                    <NumberField.Group>
-                      <NumberField.DecrementButton />
-                      <NumberField.Input className="w-28" />
-                      <NumberField.IncrementButton />
-                    </NumberField.Group>
-                    <Description className="text-xs">
-                      Default: {task.params?.default.temperature}
-                    </Description>
-                    <FieldError>{fieldState.error?.message}</FieldError>
-                  </NumberField>
-                )}
-              />
-            </div>
-          ) : null}
+            <Controller
+              control={control}
+              name="temperature"
+              render={({ field, fieldState }) => (
+                <NumberField
+                  aria-label="Temperature"
+                  formatOptions={{ maximumFractionDigits: 2 }}
+                  isDisabled={busy}
+                  isInvalid={fieldState.invalid}
+                  maxValue={2}
+                  minValue={0}
+                  onBlur={field.onBlur}
+                  onChange={(next) =>
+                    field.onChange(Number.isNaN(next) ? null : next)
+                  }
+                  step={0.1}
+                  value={field.value ?? Number.NaN}>
+                  <Label className="text-xs">Temperature</Label>
+                  <NumberField.Group>
+                    <NumberField.DecrementButton />
+                    <NumberField.Input className="w-28" />
+                    <NumberField.IncrementButton />
+                  </NumberField.Group>
+                  <Description className="text-xs">
+                    Default: {task.params.default.temperature}
+                  </Description>
+                  <FieldError>{fieldState.error?.message}</FieldError>
+                </NumberField>
+              )}
+            />
+          </div>
         </Card.Content>
 
         <Card.Footer className="flex items-center gap-2">

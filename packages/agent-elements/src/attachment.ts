@@ -1,4 +1,4 @@
-import type { AgentAttachmentInput } from "@chia/agent-runtime/wire/schema";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
 
 /** djb2 over the text; two selections of the same passage collapse into one row. */
 const hashOf = (text: string): string => {

@@ -1,14 +1,22 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import {
+  createDurableRuntime,
+  memorySessionStore,
+} from "@chia1104/motoko-durable";
 import { sql } from "drizzle-orm";
 
-import { resolvePublicModel } from "@chia/agent-public/models";
-import { publicPolicy, publicTurnBudget } from "@chia/agent-public/policy";
-import { preparePublicTurn } from "@chia/agent-public/runtime";
-import { accessOf, createAgentModels } from "@chia/agent-runtime/models";
-import { runPiTurn } from "@chia/agent-runtime/pi/turn";
-import { InMemorySessionTree } from "@chia/agent-runtime/session/tree";
+import {
+  createPublicAgent,
+  publicRunLimits,
+  withheldTools,
+} from "@chia/agent-public/agent";
+import { publicMessageContext } from "@chia/agent-public/message";
+import { buildSystemPrompt } from "@chia/agent-public/prompts/system";
+import { agentSubmission } from "@chia/agent-runtime/message";
+import { createAgentModels } from "@chia/agent-runtime/models";
+import { limitToolCalls } from "@chia/agent-runtime/tools";
 import { connectDatabase, getConnection } from "@chia/db/client";
 import { createContentReadPort } from "@chia/services/agent/content-read.port";
 
@@ -72,9 +80,6 @@ const linkedSlugs = (text: string): string[] => [
   ),
 ];
 
-const textOf = (blocks: readonly { type: string; text?: string }[]): string =>
-  blocks.map((block) => (block.type === "text" ? block.text : "")).join("");
-
 const check = (
   task: AgentTask,
   toolCalls: ToolCall[],
@@ -89,9 +94,9 @@ const check = (
   if (!answer.trim()) {
     failures.push("no answer");
   }
-  if (toolCalls.length > publicTurnBudget.maxToolCalls) {
+  if (toolCalls.length > publicRunLimits.maxToolCalls) {
     failures.push(
-      `${toolCalls.length} tool calls, over the budget of ${publicTurnBudget.maxToolCalls}`
+      `${toolCalls.length} tool calls, over the limit of ${publicRunLimits.maxToolCalls}`
     );
   }
 
@@ -171,16 +176,12 @@ const main = async (): Promise<void> => {
     throw new Error("The database holds no feeds.");
   }
 
-  const credentials = { [PROVIDER_ID]: apiKey };
-  const models = createAgentModels(credentials);
-  const settings = {
-    providerId: PROVIDER_ID,
+  const models = createAgentModels({ [PROVIDER_ID]: apiKey });
+  const model = {
+    provider: PROVIDER_ID,
     modelId: options.model ?? DEFAULT_MODEL_ID,
-    thinkingLevel: "off" as const,
-    activeToolNames: null,
-    autoApprove: [],
   };
-  const model = resolvePublicModel(settings, models, accessOf(credentials));
+  const agent = createPublicAgent(buildSystemPrompt());
   const content = createContentReadPort({
     db,
     authorId,
@@ -188,43 +189,48 @@ const main = async (): Promise<void> => {
   });
 
   console.log(
-    `Agent eval — ${tasks.length} task(s) · ${settings.providerId}/${settings.modelId}\n`
+    `Agent eval — ${tasks.length} task(s) · ${model.provider}/${model.modelId}\n`
   );
 
   const results: TaskResult[] = [];
-  // Serial: one visitor at a time is what the budget and the latency describe.
+  // Serial: one visitor at a time is what the limits and the latency describe.
   for (const task of tasks) {
-    const session = new InMemorySessionTree(`eval-${task.id}`);
     const startedAt = performance.now();
-    let error: string | undefined;
-    try {
-      await runPiTurn({
-        ...(await preparePublicTurn({
-          content,
-          profile: { listPublished: () => Promise.resolve([]) },
-          guard: null,
-        })),
-        policy: publicPolicy,
-        session,
-        settings,
-        agentSessionId: `eval-${task.id}`,
-        model,
-        models,
-        message: { text: task.prompt },
-        onEvent: () => undefined,
-        persistApproval: () => Promise.resolve(undefined),
-      });
-    } catch (caught) {
-      error = String(caught);
-    }
+    const runtime = createDurableRuntime({
+      agents: [agent],
+      store: memorySessionStore(),
+      models,
+      defaultModel: model,
+      ports: {
+        content,
+        admitCall: limitToolCalls(publicRunLimits.maxToolCalls),
+      },
+      maxRunMs: () => publicRunLimits.maxRunMs,
+    });
+    const instance = runtime.get(agent, `eval-${task.id}`);
+    const session = instance.session(
+      (
+        await instance.createSession({
+          maxTurns: publicRunLimits.maxTurns,
+          tools: { remove: withheldTools({ web: false, report: false }) },
+        })
+      ).id
+    );
+    const { submissionId } = await session.submit({
+      ...agentSubmission({
+        text: task.prompt,
+        ...(await publicMessageContext([], content)),
+      }),
+      requestId: task.id,
+    });
+    const outcome = await session.wait(submissionId);
     const durationMs = performance.now() - startedAt;
 
-    const messages = (await session.getEntries()).flatMap((entry) =>
-      entry.type === "message" ? [entry.message] : []
-    );
-    const toolCalls: ToolCall[] = messages.flatMap((message) =>
-      message.role === "assistant"
-        ? message.content.flatMap((block) =>
+    const history = (await instance.export()).sessions[0]?.history ?? [];
+    await runtime.close();
+    const toolCalls: ToolCall[] = history.flatMap((entry) =>
+      entry.type === "assistant"
+        ? entry.message.content.flatMap((block) =>
             block.type === "toolCall"
               ? [
                   {
@@ -237,17 +243,20 @@ const main = async (): Promise<void> => {
           )
         : []
     );
-    const toolOutput = messages
-      .flatMap((message) =>
-        message.role === "toolResult" ? [textOf(message.content)] : []
+    const toolOutput = history
+      .flatMap((entry) =>
+        entry.type === "result"
+          ? entry.content.map((block) =>
+              block.type === "text" ? block.text : ""
+            )
+          : []
       )
       .join("\n");
-    const answer =
-      messages
-        .flatMap((message) =>
-          message.role === "assistant" ? [textOf(message.content)] : []
-        )
-        .at(-1) ?? "";
+    const answer = outcome.status === "answered" ? outcome.text : "";
+    const error =
+      outcome.status === "answered"
+        ? undefined
+        : (outcome.error ?? outcome.code ?? outcome.reason);
 
     const failures = check(task, toolCalls, toolOutput, answer, error);
     results.push({
@@ -279,7 +288,7 @@ const main = async (): Promise<void> => {
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
-          model: `${settings.providerId}/${settings.modelId}`,
+          model: `${model.provider}/${model.modelId}`,
           results,
         },
         null,

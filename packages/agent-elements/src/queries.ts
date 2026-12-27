@@ -3,8 +3,8 @@ import { queryOptions } from "@tanstack/react-query";
 import type { AgentSessionClient, AgentSessionDetail } from "./types.ts";
 
 /**
- * The session store reads and refreshes detail through these options, so the cache is the one
- * copy both the store and the elements see. Only the live turn stream lives outside it.
+ * The session store refreshes detail through these options, so the cache is the one copy both
+ * the store and the elements see. Only the conversation lives outside it.
  */
 
 export interface AgentSessionScope {
@@ -23,10 +23,7 @@ export const agentQueryKeys = {
   usage: () => [...agentQueryKeys.all, "usage"] as const,
 };
 
-/**
- * `staleTime: Infinity`: the store decides when the detail is refetched. Otherwise a window
- * focus mid-turn would refetch a transcript cut at the running turn.
- */
+/** `staleTime: Infinity`: the store knows from the events when the detail changed. */
 export const sessionDetailQuery = (
   client: AgentSessionClient,
   scope: AgentSessionScope

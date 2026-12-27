@@ -4,7 +4,7 @@ import { telemetryEntry } from "@chia/observability/nitro";
 
 export default defineConfig({
   serverDir: "src",
-  plugins: ["./plugins/start-pg-world.ts", "./plugins/feed-draft-listener.ts"],
+  plugins: ["./plugins/feed-draft-listener.ts"],
   routesDir: "nitro/routes",
   apiDir: "nitro/api",
   typescript: {
@@ -21,16 +21,7 @@ export default defineConfig({
     },
   },
   preset: "node-server",
-  traceDeps: [
-    "pg*",
-    "pg-pool*",
-    "pino*",
-    "@redis/client*",
-    "@workflow/world-postgres",
-    "workflow",
-    "sharp",
-    "@img/*",
-  ],
+  traceDeps: ["pg*", "pg-pool*", "pino*", "@redis/client*", "sharp", "@img/*"],
   noPublicDir: true,
   hooks: telemetryEntry(new URL("./server.entry.ts", import.meta.url)),
 });

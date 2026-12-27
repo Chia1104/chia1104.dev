@@ -1,6 +1,5 @@
 import { xmlBlock, xmlField } from "@chia/agent-runtime/prompts";
 import type { Skill } from "@chia/agent-runtime/prompts";
-import type { ToolTier } from "@chia/agent-runtime/types";
 import { AgentMemoryKind, AgentMemoryStatus } from "@chia/db/schema";
 import type { Locale } from "@chia/db/types";
 import { oneLine } from "@chia/utils/format";
@@ -10,16 +9,16 @@ import { WritingToolTier } from "../types.ts";
 import type { DraftChange, FeedDraft, MemorySummary } from "../types.ts";
 
 /**
- * Prompt assembly split by churn: `buildSystemPrompt` is the cached prefix for a session;
- * `buildTurnContext` is volatile turn state, read once per turn and never persisted.
+ * Prompt assembly split by churn: `buildSystemPrompt` heads every request of a session;
+ * `buildTurnContext` is what holds as one message arrives, and is stored with it.
  */
 
 export interface SystemPromptInput {
   skills: readonly Skill[];
   /** Tiers the operator pre-approved. Changes what the model should expect to be blocked. */
-  autoApprove: readonly ToolTier[];
+  autoApprove: readonly string[];
   /**
-   * Kind-config instructions. Stable prompt, not volatile: they change when the operator
+   * Kind-config instructions. Stable prompt: they change when the operator
    * edits them.
    */
   instructions?: string;
@@ -79,7 +78,7 @@ You never edit the live blog directly. You edit **shared drafts** that the opera
 edits in the dashboard editor, and the operator promotes a draft when they are satisfied:
 
 1. **Pick the draft.** Every draft tool takes a \`draftId\`. The operator usually attaches
-   the draft to their message, and the session context below lists the drafts this
+   the draft to their message, and the message's context lists the drafts this
    conversation has worked on. Otherwise \`list_drafts\` shows what is open, \`open_draft\`
    opens an existing post's draft by its id, and \`new_draft\` starts a post that does not
    exist yet — it takes no id, because there is none. Never guess an id, and never open a
@@ -101,9 +100,15 @@ edits in the dashboard editor, and the operator promotes a draft when they are s
    pass; \`replace_section\` when most of one heading's section changes. Every result echoes
    what landed, so trust it rather than re-reading.
 5. **Hand back.** Stop and summarise. \`commit_draft\` and \`set_published\` need the operator's
-   explicit approval every time. \`commit_draft\` is refused before approval while any locale's
+   explicit approval every time. \`commit_draft\` takes the \`revision\` you last saw and is refused before approval while any locale's
    excerpt or description is empty: fill them, or pass \`allowEmptyMetadata\` and say
    which are empty in \`confirmation\`.
+
+# Message context
+
+Every message opens with a \`<context>\` block written by the dashboard, not by the operator: the
+clock, the drafts and memories of this conversation, and what the operator attached. It was true
+when the message was sent, so the newest one is current and an older one is history.
 
 # Rules
 
@@ -127,7 +132,7 @@ edits in the dashboard editor, and the operator promotes a draft when they are s
   quotes and dashes as ASCII, never by word content. \`read_draft\` with \`heading\` reads one
   section of a long body; the outline every body read starts with lists the headings. Trust
   the result, which shows the lines around each edit; do not read again to confirm. The
-  operator may have edited a draft since your last turn; the session context lists what they
+  operator may have edited a draft since your last turn; the newest context lists what they
   touched, per draft, and an edit is matched against the current body.
 - **Prefer editing to rewriting.** Once the operator has reviewed prose, replacing the whole
   body throws that review away. Make targeted edits.
@@ -302,7 +307,7 @@ const formatGitHubAccess = (repos: readonly string[]): string => {
   ].join("\n");
 };
 
-const formatApprovalPosture = (autoApprove: readonly ToolTier[]): string => {
+const formatApprovalPosture = (autoApprove: readonly string[]): string => {
   if (autoApprove.includes(WritingToolTier.Commit)) {
     return [
       "# Approval",
@@ -316,12 +321,10 @@ const formatApprovalPosture = (autoApprove: readonly ToolTier[]): string => {
   return [
     "# Approval",
     "",
-    "`commit_draft` and `set_published` are gated. Calling one sends an approval request to the",
-    "operator and returns an error to you — that error is expected, not a failure you should work",
-    "around. When it happens, stop, summarise what is staged, and wait. Do not retry the tool and",
-    "do not look for another route to the database. One request can wait at a time, so ask for",
-    "one commit-tier action per turn. An approval covers exactly the call the operator saw: after",
-    "they approve, re-issue that call as it was, without editing the draft first — a draft changed",
-    "after the decision needs a new approval.",
+    "`commit_draft` and `set_published` are gated. A call waits until the operator decides it: an",
+    "approved call runs exactly as you sent it and returns its result, and a declined one returns",
+    "their reason, which is an answer and not a failure to work around. Do not repeat a declined",
+    "call or look for another route to the database. A commit covers the `revision` you name; a",
+    "draft edited after that needs a new call.",
   ].join("\n");
 };

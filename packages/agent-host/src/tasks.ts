@@ -11,7 +11,6 @@ import {
   UnknownAgentModelError,
 } from "@chia/agent-runtime/models";
 import type {
-  AgentCredentials,
   AgentModel,
   AgentModels,
   AgentModelInfo,
@@ -42,7 +41,7 @@ import {
 } from "./report-triage";
 
 /**
- * One-shot model calls beside a session (title, lesson extraction, compaction), on the
+ * One-shot model calls beside a session (title, lesson extraction), on the
  * operator's request (post summary) or on a reader's report (triage). The definition
  * is the code's choice, `agent.task_config` the operator's override, and {@link resolveAgentTask}
  * the only place the two meet. A task is code; a row only re-points it.
@@ -59,22 +58,17 @@ export interface AgentTaskDefinition {
   readonly description: string;
   readonly kind?: string;
   /**
-   * The model when the operator has not chosen one: a house ref, or `"session"` for a task
-   * that runs on the model of the session it serves. A fixed model is always resolved on the
-   * house account over the gateway: a side job is never the operator's own bill, and it may
-   * run in a workflow that has no caller credentials.
+   * The model when the operator has not chosen one. Always resolved on the house account over
+   * the gateway: a side job is never the operator's own bill, and it may run in a workflow that
+   * has no caller credentials.
    */
-  readonly defaultModel: AgentModelRef | "session";
-  /** Absent when the call's prompt is not the operator's to write (Pi's compaction carries its own). */
-  readonly prompt?: { readonly default: string };
-  /** Absent when the call's sampling is not exposed (Pi shapes its own compaction call). */
-  readonly params?: AgentTaskParamsResolved;
+  readonly defaultModel: AgentModelRef;
+  readonly prompt: { readonly default: string };
+  readonly params: AgentTaskParamsResolved;
 }
 
 export const AgentTaskId = {
   SessionTitle: "session.title",
-  SessionCompaction: "session.compaction",
-  SessionBranchSummary: "session.branch-summary",
   WritingLessons: "writing.lessons",
   FeedSummary: "feed.summary",
   ReportTriage: "report.triage",
@@ -91,20 +85,6 @@ export const AGENT_TASKS = {
     defaultModel: houseModel("cheap"),
     prompt: { default: SESSION_TITLE_SYSTEM_PROMPT },
     params: SESSION_TITLE_PARAMS,
-  },
-  [AgentTaskId.SessionCompaction]: {
-    id: AgentTaskId.SessionCompaction,
-    label: "Compaction",
-    description:
-      "Summarises the transcript when it nears the model's context window, and on request.",
-    defaultModel: "session",
-  },
-  [AgentTaskId.SessionBranchSummary]: {
-    id: AgentTaskId.SessionBranchSummary,
-    label: "Branch summary",
-    description:
-      "Summarises the messages left behind by a rewind, when the operator asks to keep the gist.",
-    defaultModel: "session",
   },
   [AgentTaskId.WritingLessons]: {
     id: AgentTaskId.WritingLessons,
@@ -162,23 +142,8 @@ export const listAgentTaskModels = (): AgentModelInfo[] =>
 export interface ResolvedAgentTask {
   model: AgentModel;
   models: AgentModels;
-  /** The keys `models` carries, for the usage ledger; none when the task runs on the house. */
-  credentials: AgentCredentials;
-  systemPrompt?: string;
-  params?: AgentTaskParamsResolved;
-}
-
-export interface ResolveAgentTaskOptions {
-  /**
-   * The session the task serves, for a task whose effective model is `"session"`. A thunk so a
-   * task pinned to a fixed model never resolves the session's own, which may need a BYOK key
-   * the request does not carry.
-   */
-  session?: () => {
-    model: AgentModel;
-    models: AgentModels;
-    credentials: AgentCredentials;
-  };
+  systemPrompt: string;
+  params: AgentTaskParamsResolved;
 }
 
 /** Only the parameters the operator set; the rest come from the definition. */
@@ -199,8 +164,7 @@ export const definedTaskParams = (
  */
 export const resolveAgentTask = async (
   db: DB,
-  taskId: string,
-  options: ResolveAgentTaskOptions = {}
+  taskId: string
 ): Promise<ResolvedAgentTask> => {
   const definition = getAgentTaskDefinition(taskId);
   if (!definition) throw new Error(`Unknown agent task: ${taskId}`);
@@ -210,28 +174,23 @@ export const resolveAgentTask = async (
   const resolved =
     (pinned && resolveFixed(pinned)) ??
     (pinned && warnStale(taskId, pinned)) ??
-    resolveDefault(definition, options);
+    resolveDefault(definition);
 
   return {
     ...resolved,
-    systemPrompt: definition.prompt
-      ? (row?.systemPrompt ?? definition.prompt.default)
-      : undefined,
-    params: definition.params
-      ? { ...definition.params, ...definedTaskParams(row?.params) }
-      : undefined,
+    systemPrompt: row?.systemPrompt ?? definition.prompt.default,
+    params: { ...definition.params, ...definedTaskParams(row?.params) },
   };
 };
 
 const resolveFixed = (
   ref: AgentModelRef
-): Pick<ResolvedAgentTask, "model" | "models" | "credentials"> | null => {
+): Pick<ResolvedAgentTask, "model" | "models"> | null => {
   const models = createAgentModels();
   try {
     return {
       model: resolveModel(ref, isAgentTaskModel, models, NO_ACCESS),
       models,
-      credentials: {},
     };
   } catch (error) {
     if (error instanceof UnknownAgentModelError) return null;
@@ -248,17 +207,8 @@ const warnStale = (taskId: string, ref: AgentModelRef): null => {
 };
 
 const resolveDefault = (
-  definition: AgentTaskDefinition,
-  options: ResolveAgentTaskOptions
-): Pick<ResolvedAgentTask, "model" | "models" | "credentials"> => {
-  if (definition.defaultModel === "session") {
-    if (!options.session) {
-      throw new Error(
-        `Agent task "${definition.id}" runs on the session model, but no session was supplied.`
-      );
-    }
-    return options.session();
-  }
+  definition: AgentTaskDefinition
+): Pick<ResolvedAgentTask, "model" | "models"> => {
   const fixed = resolveFixed(definition.defaultModel);
   if (!fixed) throw new UnknownAgentModelError(definition.defaultModel);
   return fixed;

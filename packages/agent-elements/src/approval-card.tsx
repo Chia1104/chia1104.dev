@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
+import type { ToolItem } from "@chia1104/motoko-wire";
 import { Button, Checkbox, Chip, Label, TextArea } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, MessageSquareText, ShieldAlert, X } from "lucide-react";
 
-import type { ToolCallView } from "@chia/agent-runtime/wire/fold";
 import { cn } from "@chia/ui/utils/cn.util";
 
 import { useAgentLabels } from "./labels-context.tsx";
@@ -21,7 +21,7 @@ import { jsonOf } from "./tool-call.tsx";
 import type { AgentSessionDetail } from "./types.ts";
 
 export interface ApprovalCardProps {
-  tool: ToolCallView;
+  tool: ToolItem;
   className?: string;
 }
 
@@ -33,11 +33,6 @@ export const ApprovalCard = ({ className, tool }: ApprovalCardProps) => {
   const sessionId = useAgentSession((state) => state.sessionId);
   const kind = useAgentSession((state) => state.kind);
   const autoApprove = useSessionDetail().data?.settings?.autoApprove;
-  // Decidable only once the turn has handed back and the request is recorded:
-  // `run:end{awaiting_approval}` and a reloaded pending row both set this.
-  const decidable = useAgentSession(
-    (state) => state.view.runStatus === "awaiting_approval"
-  );
   const [deciding, setDeciding] = useState<boolean | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -49,8 +44,8 @@ export const ApprovalCard = ({ className, tool }: ApprovalCardProps) => {
   const decide = async (approved: boolean) => {
     setDeciding(approved);
     try {
-      // The tier must be on the session before the follow-up turn starts, or later calls of the
-      // same tier in that turn ask again. Read the latest list at decision time and dedupe, so a
+      // The tier must be on the session before the run goes on, or later calls of the same tier
+      // ask again. Read the latest list at decision time and dedupe, so a
       // retry or a second card deciding at the same moment cannot double or drop a tier.
       const latest =
         queryClient.getQueryData<AgentSessionDetail>(
@@ -70,7 +65,7 @@ export const ApprovalCard = ({ className, tool }: ApprovalCardProps) => {
   };
 
   const pending = tool.approval === undefined;
-  const locked = !decidable || deciding !== null;
+  const locked = deciding !== null;
   const args = jsonOf(tool.args);
 
   return (
@@ -187,7 +182,11 @@ export const ApprovalCard = ({ className, tool }: ApprovalCardProps) => {
 
 /** Undecided approvals stay pinned above the composer, which is locked until they are decided. */
 export const PendingApprovals = ({ className }: { className?: string }) => {
-  const pending = useAgentSession((state) => state.view.pendingApprovals);
+  const view = useAgentSession((state) => state.view);
+  const pending = view.items.filter(
+    (item) =>
+      item.kind === "tool" && view.pendingApprovals.includes(item.toolCallId)
+  );
   if (pending.length === 0) return null;
   return (
     <div
@@ -195,9 +194,11 @@ export const PendingApprovals = ({ className }: { className?: string }) => {
         "flex max-h-[45vh] flex-col gap-2 overflow-y-auto",
         className
       )}>
-      {pending.map((tool) => (
-        <ApprovalCard key={tool.toolCallId} tool={tool} />
-      ))}
+      {pending.map((tool) =>
+        tool.kind === "tool" ? (
+          <ApprovalCard key={tool.toolCallId} tool={tool} />
+        ) : null
+      )}
     </div>
   );
 };

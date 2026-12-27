@@ -1,78 +1,16 @@
-import type * as z from "zod";
+import type {
+  AppToolDefinition,
+  CheckContext,
+  Schema,
+  SchemaOutput,
+  ToolContext,
+} from "@chia1104/motoko-core";
+import { defineTool } from "@chia1104/motoko-core";
 
-/**
- * A kind's tools, declared with zod: the schema is what the model is offered and what its
- * arguments are parsed with before `execute` sees them. The runtime binds them to Pi for a turn.
- */
+import { logger } from "@chia/observability/logger";
+import { asJsonValue } from "@chia/utils/json";
 
-/** What a tool call produced: `text` is what the model reads, `details` what clients render. */
-export interface ToolResult<TDetails = unknown> {
-  text: string;
-  details?: TDetails;
-}
-
-/** The call an `execute` serves. */
-export interface ToolCall {
-  toolCallId: string;
-  /** The turn's abort; a host port that can stop early should. */
-  signal?: AbortSignal;
-}
-
-/**
- * A tool's model-facing half, readable without a turn's ports.
- *
- * An optional parameter is offered to the model as nullable, and a `null` it sends is dropped
- * before parsing: a model that fills every field otherwise invents a value (a lesson id, a
- * heading of `##`). A parameter that is itself nullable keeps its `null`.
- */
-export interface ToolSpec<TParameters extends z.ZodType = z.ZodType> {
-  name: string;
-  description: string;
-  parameters: TParameters;
-  /**
-   * `sequential` runs the call on its own, after the batch's earlier calls: a tool whose effect a
-   * later call in the same reply depends on, or that two concurrent calls would race on.
-   * @default "parallel"
-   */
-  executionMode?: "sequential" | "parallel";
-}
-
-/** A tool bound to one turn's ports. Throwing hands the model an error result with the message. */
-export interface AgentTool<
-  TParameters extends z.ZodType = z.ZodType,
-> extends ToolSpec<TParameters> {
-  /**
-   * Receives the arguments parsed with `parameters`. A method, so a tool typed for its own
-   * parameters still fits a kind's `AgentTool[]`.
-   */
-  execute(params: z.output<TParameters>, call: ToolCall): Promise<ToolResult>;
-}
-
-/**
- * A tool declared once: called with a turn's ports it yields the tool the turn runs, and its
- * `spec` is readable without a turn, so the capabilities a kind advertises and the tools it
- * binds come from the same list.
- */
-export interface ToolFactory<
-  TContext,
-  TParameters extends z.ZodType = z.ZodType,
-> {
-  (context: TContext): AgentTool<TParameters>;
-  readonly spec: ToolSpec<TParameters>;
-}
-
-/** Pairs a spec with an `execute` closed over one turn's ports. */
-export const defineTool = <TContext, TParameters extends z.ZodType>(
-  spec: ToolSpec<TParameters>,
-  execute: (context: TContext) => AgentTool<TParameters>["execute"]
-): ToolFactory<TContext, TParameters> =>
-  Object.assign(
-    (context: TContext): AgentTool<TParameters> => ({
-      ...spec,
-      execute: execute(context),
-    }),
-    { spec }
-  );
+import { traceToolCall } from "./telemetry.ts";
 
 /** Fenced JSON for the model. Tools return prose + JSON so the model gets an explicit framing sentence. */
 export const jsonBlock = <TValue>(value: TValue): string =>
@@ -86,3 +24,110 @@ export const truncate = (text: string, maxChars: number) => {
     truncated: true,
   } as const;
 };
+
+/** What the host puts beside a kind's ports for one run. */
+export interface AgentRunPorts {
+  /** Throws once the run used up its tool calls, so the model answers from what it has. */
+  admitCall?: () => void;
+}
+
+/** The soft limit on a run's tool calls; the session's `maxTurns` ends a run that calls on past it. */
+export const limitToolCalls = (max: number) => {
+  let calls = 0;
+  return () => {
+    calls += 1;
+    if (calls <= max) return;
+    throw new Error(
+      `This turn's tool budget (${max} calls) is used up. Do not call any more tools. ` +
+        "Answer now from what you already have, and say what you could not finish."
+    );
+  };
+};
+
+export interface AgentToolSpec<
+  Ports extends AgentRunPorts,
+  Params extends Schema,
+> {
+  name: string;
+  description: string;
+  /** What clients show for a call. */
+  label: string;
+  /** The agent's policy decides from the tier whether a call needs approval. */
+  tier: string;
+  /**
+   * An optional parameter is offered to the model as nullable, and a `null` it sends is dropped
+   * before parsing: a model that fills every field otherwise invents a value.
+   */
+  parameters: Params;
+  /**
+   * `safe` runs the call again after a crash cut it off; the model is told of any other.
+   * @default "unsafe"
+   */
+  replay?: "safe";
+  /**
+   * `sequential` runs the reply's calls in order: for a tool whose effect a later call depends on.
+   * @default "parallel"
+   */
+  executionMode?: "sequential";
+  /** Refuses a call by throwing, before the operator is asked about it. */
+  check?(
+    args: SchemaOutput<Params>,
+    context: CheckContext<Ports>
+  ): Promise<void>;
+  /** `text` is what the model reads, `details` what clients render. Throwing hands the model an error. */
+  execute(
+    args: SchemaOutput<Params>,
+    context: ToolContext<Ports>
+  ): Promise<{ text: string; details?: unknown }>;
+}
+
+/** `undefined` fields are left out, as JSON leaves them. */
+const jsonDetails = <TDetails>(details: TDetails) =>
+  details === undefined
+    ? undefined
+    : asJsonValue(JSON.parse(JSON.stringify(details)));
+
+/**
+ * A tool as Motoko runs it, with each call in a span and its details stored as JSON. A call that
+ * throws is logged here, the only record of what threw: the model reads the message, and its
+ * input is as likely the cause as ours.
+ */
+export const defineAgentTool = <
+  Ports extends AgentRunPorts,
+  Params extends Schema,
+>({
+  check,
+  ...spec
+}: AgentToolSpec<Ports, Params>): AppToolDefinition<Ports> =>
+  defineTool({
+    ...spec,
+    ...(check && {
+      async check(args: SchemaOutput<Params>, context: CheckContext<Ports>) {
+        await check(args, context);
+        return undefined;
+      },
+    }),
+    execute: (args, context: ToolContext<Ports>) =>
+      traceToolCall(spec.name, context.toolCallId, async () => {
+        try {
+          context.ports.admitCall?.();
+          const result = await spec.execute(args, context);
+          const details = jsonDetails(result.details);
+          return {
+            text: result.text,
+            ...(details !== undefined && { details }),
+          };
+        } catch (error) {
+          logger.warn(
+            {
+              err: error,
+              session: context.scope.name,
+              tool: spec.name,
+              toolCallId: context.toolCallId,
+            },
+            "Tool call failed"
+          );
+          throw error;
+        }
+      }),
+  });

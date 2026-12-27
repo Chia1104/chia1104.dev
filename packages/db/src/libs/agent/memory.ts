@@ -410,7 +410,7 @@ export const listAgentLessons = async (
     .orderBy(desc(agentMemories.updatedAt), desc(agentMemories.id))
     .limit(input.limit);
 
-/** Session memories, oldest first, for the volatile context. */
+/** Session memories, oldest first, for a message's context. */
 export const listAgentMemoriesBySession = async (
   db: DB,
   sessionId: string

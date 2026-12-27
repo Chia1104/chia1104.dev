@@ -126,7 +126,7 @@ export interface DraftStore {
 
 /**
  * Long-term memory, shared across sessions. Host implements `save`/`search` against RAG.
- * `list*` exist for the volatile context, which only holds a port.
+ * `list*` exist for a message's context, which only holds a port.
  */
 export interface MemoryPort {
   save(input: SaveMemoryInput, signal?: AbortSignal): Promise<SavedMemory>;

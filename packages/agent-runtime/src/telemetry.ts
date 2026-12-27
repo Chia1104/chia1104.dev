@@ -11,8 +11,6 @@ import type { Span } from "@opentelemetry/api";
 
 import { messageOf } from "@chia/utils/error-helper";
 
-import type { AgentTurnError } from "./types.ts";
-
 /**
  * OpenTelemetry GenAI semantic convention keys, copied rather than imported: the package marks
  * them incubating.
@@ -20,6 +18,7 @@ import type { AgentTurnError } from "./types.ts";
 const GenAI = {
   operation: "gen_ai.operation.name",
   provider: "gen_ai.provider.name",
+  agentName: "gen_ai.agent.name",
   conversationId: "gen_ai.conversation.id",
   requestModel: "gen_ai.request.model",
   responseModel: "gen_ai.response.model",
@@ -161,41 +160,24 @@ export const withModelSpans = (models: Models): Models => {
   return models;
 };
 
-export interface AgentTurnSpan {
-  sessionId: string;
-  runId?: string;
-  model: Model<Api>;
-}
-
-/** Wraps one agent turn in an `invoke_agent` span; model and tool spans nest under it. */
-export const traceAgentTurn = <
-  TExecution extends { status: string; error?: AgentTurnError },
->(
-  turn: AgentTurnSpan,
-  run: () => Promise<TExecution>
-): Promise<TExecution> =>
+/** Wraps what one driver step of a session runs in an `invoke_agent` span; model and tool spans nest under it. */
+export const traceAgentRun = <TResult>(
+  sessionId: string,
+  kind: string,
+  run: () => Promise<TResult>
+): Promise<TResult> =>
   tracer.startActiveSpan(
     "invoke_agent",
     {
       attributes: {
         [GenAI.operation]: "invoke_agent",
-        [GenAI.conversationId]: turn.sessionId,
-        "agent.run_id": turn.runId,
-        [GenAI.provider]: turn.model.provider,
-        [GenAI.requestModel]: turn.model.id,
+        [GenAI.agentName]: kind,
+        [GenAI.conversationId]: sessionId,
       },
     },
     async (span) => {
       try {
-        const execution = await run();
-        span.setAttributes({
-          "agent.turn.status": execution.status,
-          "error.type": execution.error?.kind,
-        });
-        if (execution.status === "error") {
-          span.setStatus({ code: SpanStatusCode.ERROR });
-        }
-        return execution;
+        return await run();
       } catch (cause) {
         failSpan(span, cause);
         throw cause;

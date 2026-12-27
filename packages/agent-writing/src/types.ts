@@ -35,25 +35,18 @@ export type WritingToolTier =
   (typeof WritingToolTier)[keyof typeof WritingToolTier];
 
 /**
- * Per-turn tool context. Ports, not a DB handle, so tools stay testable without one.
+ * What one run's tools work with. Ports, not a DB handle, so tools stay testable without one.
  */
 export interface WritingToolContext extends ContentToolContext {
-  agentSessionId: string;
   content: ContentPort;
   web: WebPort;
   /**
    * Connectors, one port per external system. Every key is required: adding a connector
-   * means adding a port here, and the host cannot bind the turn without it.
+   * means adding a port here, and the host cannot bind the run without it.
    */
   connectors: { github: GitHubPort };
   draft: DraftStore;
   memory: MemoryPort;
-  /**
-   * The draft content each approved commit call was granted for, by tool call id. The call
-   * commits that content and no other; a call without an entry ran on session auto-approve
-   * and commits the content it read itself.
-   */
-  approvedDraftHashes: ReadonlyMap<string, string>;
 }
 
 /** Per-locale draft fields. Mirrors `feed_draft_translation`; `undefined` leaves a field alone, `null` clears it. */

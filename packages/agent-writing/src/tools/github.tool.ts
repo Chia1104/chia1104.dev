@@ -1,9 +1,9 @@
+import type { ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { defineTool, truncate } from "@chia/agent-runtime/tools";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
+import { defineAgentTool, truncate } from "@chia/agent-runtime/tools";
 
-import { GitHubEntryType } from "../types.ts";
+import { GitHubEntryType, WritingToolTier } from "../types.ts";
 import type {
   GitHubFile,
   GitHubRef,
@@ -65,8 +65,11 @@ const describeRef = (ref: GitHubRef): string =>
   (ref.ref === ref.defaultBranch ? " (default branch)" : "") +
   (ref.private ? ", private" : "");
 
-export const githubResolveRefSpec = {
+export const githubResolveRefTool = defineAgentTool({
   name: ToolName.GitHubResolveRef,
+  label: "Resolve GitHub ref",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Look up an allowed repository and pin a branch, tag or sha to its commit. Returns the " +
     "default branch, description and the commit sha to cite. Call it once per repository " +
@@ -75,28 +78,23 @@ export const githubResolveRefSpec = {
     repo: RepoSchema,
     ref: RefSchema,
   }),
-} satisfies ToolSpec;
-
-export const githubResolveRefTool = defineTool(
-  githubResolveRefSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const ref = await context.connectors.github.resolveRef(
-        { repo: normalizeRepo(params.repo), ref: params.ref?.trim() },
-        signal
-      );
-      const lines = [
-        describeRef(ref),
-        `<${ref.url}>`,
-        `Default branch: ${ref.defaultBranch}`,
-      ];
-      if (ref.description) lines.push(`Description: ${ref.description}`);
-      lines.push(
-        `Cite files as \`path@${shortSha(ref.sha)}\` and link them at <${ref.url}/blob/${ref.sha}/path>.`
-      );
-      return { text: lines.join("\n"), details: { ...ref } };
-    }
-);
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const ref = await ports.connectors.github.resolveRef(
+      { repo: normalizeRepo(params.repo), ref: params.ref?.trim() },
+      signal
+    );
+    const lines = [
+      describeRef(ref),
+      `<${ref.url}>`,
+      `Default branch: ${ref.defaultBranch}`,
+    ];
+    if (ref.description) lines.push(`Description: ${ref.description}`);
+    lines.push(
+      `Cite files as \`path@${shortSha(ref.sha)}\` and link them at <${ref.url}/blob/${ref.sha}/path>.`
+    );
+    return { text: lines.join("\n"), details: { ...ref } };
+  },
+});
 
 const formatEntry = (entry: GitHubTreeEntry): string => {
   switch (entry.type) {
@@ -111,8 +109,11 @@ const formatEntry = (entry: GitHubTreeEntry): string => {
   }
 };
 
-export const githubListTreeSpec = {
+export const githubListTreeTool = defineAgentTool({
   name: ToolName.GitHubListTree,
+  label: "List GitHub tree",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "List a directory of an allowed repository at a ref: one level by default, the whole " +
     "subtree with `recursive`. Use it to find the file that implements what the post " +
@@ -134,46 +135,41 @@ export const githubListTreeSpec = {
       })
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const githubListTreeTool = defineTool(
-  githubListTreeSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const path = normalizePath(params.path);
-      const tree = await context.connectors.github.listTree(
-        {
-          repo: normalizeRepo(params.repo),
-          ref: params.ref?.trim(),
-          path,
-          recursive: params.recursive ?? false,
-        },
-        signal
-      );
-      const shown = tree.entries.slice(0, MAX_TREE_ENTRIES);
-      const truncated = tree.truncated || shown.length < tree.entries.length;
-      const heading = `${tree.ref.repo}/${path || "(root)"} @ ${shortSha(tree.ref.sha)}${params.recursive ? " (recursive)" : ""}`;
-      const body =
-        shown.length === 0
-          ? "The directory is empty."
-          : shown.map(formatEntry).join("\n");
-      const footer = truncated
-        ? `\n\n… listing truncated at ${shown.length} entries; list a narrower \`path\`.`
-        : "";
-      return {
-        text: `# ${heading}\n\n${body}${footer}`,
-        details: {
-          repo: tree.ref.repo,
-          ref: tree.ref.ref,
-          sha: tree.ref.sha,
-          path,
-          recursive: params.recursive ?? false,
-          count: shown.length,
-          truncated,
-        },
-      };
-    }
-);
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const path = normalizePath(params.path);
+    const tree = await ports.connectors.github.listTree(
+      {
+        repo: normalizeRepo(params.repo),
+        ref: params.ref?.trim(),
+        path,
+        recursive: params.recursive ?? false,
+      },
+      signal
+    );
+    const shown = tree.entries.slice(0, MAX_TREE_ENTRIES);
+    const truncated = tree.truncated || shown.length < tree.entries.length;
+    const heading = `${tree.ref.repo}/${path || "(root)"} @ ${shortSha(tree.ref.sha)}${params.recursive ? " (recursive)" : ""}`;
+    const body =
+      shown.length === 0
+        ? "The directory is empty."
+        : shown.map(formatEntry).join("\n");
+    const footer = truncated
+      ? `\n\n… listing truncated at ${shown.length} entries; list a narrower \`path\`.`
+      : "";
+    return {
+      text: `# ${heading}\n\n${body}${footer}`,
+      details: {
+        repo: tree.ref.repo,
+        ref: tree.ref.ref,
+        sha: tree.ref.sha,
+        path,
+        recursive: params.recursive ?? false,
+        count: shown.length,
+        truncated,
+      },
+    };
+  },
+});
 
 /** The requested lines, 1-based and inclusive, clamped to the file. */
 interface LineSlice {
@@ -217,8 +213,11 @@ const formatFile = (
   return `# ${file.ref.repo}/${file.path} @ ${shortSha(file.ref.sha)} (${range})\n<${file.url}>\n\n${body}`;
 };
 
-export const githubReadFileSpec = {
+export const githubReadFileTool = defineAgentTool({
   name: ToolName.GitHubReadFile,
+  label: "Read GitHub file",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Read a text file from an allowed repository at a ref, optionally a line range. Returns " +
     "the content with its permalink at the resolved commit. Quote code from here, never from " +
@@ -243,36 +242,31 @@ export const githubReadFileSpec = {
       .describe("Last line to return, inclusive. Omit to read to the end.")
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const githubReadFileTool = defineTool(
-  githubReadFileSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const path = normalizePath(params.path);
-      if (path.length === 0) {
-        throw new Error("`path` must name a file, not the repository root.");
-      }
-      const file = await context.connectors.github.readFile(
-        { repo: normalizeRepo(params.repo), ref: params.ref?.trim(), path },
-        signal
-      );
-      const slice = sliceLines(file.text, params.startLine, params.endLine);
-      const body = truncate(slice.text, MAX_FILE_CHARS);
-      return {
-        text: formatFile(file, slice, body.text),
-        details: {
-          repo: file.ref.repo,
-          ref: file.ref.ref,
-          sha: file.ref.sha,
-          path: file.path,
-          url: file.url,
-          size: file.size,
-          startLine: slice.startLine,
-          endLine: slice.endLine,
-          lineCount: slice.lineCount,
-          truncated: body.truncated,
-        },
-      };
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const path = normalizePath(params.path);
+    if (path.length === 0) {
+      throw new Error("`path` must name a file, not the repository root.");
     }
-);
+    const file = await ports.connectors.github.readFile(
+      { repo: normalizeRepo(params.repo), ref: params.ref?.trim(), path },
+      signal
+    );
+    const slice = sliceLines(file.text, params.startLine, params.endLine);
+    const body = truncate(slice.text, MAX_FILE_CHARS);
+    return {
+      text: formatFile(file, slice, body.text),
+      details: {
+        repo: file.ref.repo,
+        ref: file.ref.ref,
+        sha: file.ref.sha,
+        path: file.path,
+        url: file.url,
+        size: file.size,
+        startLine: slice.startLine,
+        endLine: slice.endLine,
+        lineCount: slice.lineCount,
+        truncated: body.truncated,
+      },
+    };
+  },
+});

@@ -143,6 +143,9 @@
     "@chia/service-kit": "workspace:*",
     "@chia/utils": "workspace:*",
     "@chia/workflow-control": "workspace:*",
+    "@chia1104/motoko-core": "catalog:agent",
+    "@chia1104/motoko-durable": "catalog:agent",
+    "@chia1104/motoko-wire": "catalog:agent",
     "@orpc/contract": "catalog:orpc",
     "@orpc/server": "catalog:orpc",
     "@t3-oss/env-core": "catalog:env",
@@ -157,6 +160,7 @@
   "devDependencies": {
     "@chia/test": "workspace:*",
     "@chiastack/tsconfig": "catalog:chiastack",
+    "@earendil-works/pi-ai": "catalog:agent",
     "typescript": "catalog:",
     "vitest": "catalog:testing-library"
   }

@@ -6,7 +6,7 @@ import { createContext, use, useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
-import type { AgentAttachmentInput } from "@chia/agent-runtime/wire/schema";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
 
 import { attachmentInputOf, attachmentKeyOf } from "./attachment.ts";
 

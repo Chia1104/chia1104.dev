@@ -23,12 +23,12 @@ import { agentSchema } from "./table.ts";
 import { user } from "./user.schema.ts";
 
 /**
- * Shared session, run, entry and approval tables in the `agent` schema, unprefixed.
- * The transcript is a tree: `session_entry.parentId` is the branch, `session.leafEntryId` is the active leaf.
+ * What the site knows about an agent session, in the `agent` schema, unprefixed. The conversation
+ * itself (messages, runs, approvals) is Motoko's, in the `motoko` schema it migrates itself.
  */
 
 /**
- * Application-generated uuidv7; ids travel through model context and the event stream, so they must be opaque.
+ * Application-generated uuid; ids travel through model context and the event stream, so they must be opaque.
  */
 export const agentSessions = agentSchema.table(
   "session",
@@ -44,25 +44,24 @@ export const agentSessions = agentSchema.table(
     providerId: text("provider_id"),
     modelId: text("model_id"),
     thinkingLevel: text("thinking_level"),
-    /** `null` means "every registered tool is active". */
-    activeToolNames: jsonb("active_tool_names").$type<string[] | null>(),
     /** Tool tiers the operator pre-approved for this session, e.g. `["draft"]`. */
     autoApprove: jsonb("auto_approve").$type<string[]>().notNull().default([]),
-    /** Kind-owned configuration that does not deserve a shared column. */
-    runtimeConfig: jsonb("runtime_config")
-      .$type<JsonObject>()
-      .notNull()
-      .default({}),
-    /** Schema version for validating and migrating `runtimeConfig`. */
-    configVersion: integer("config_version").notNull().default(1),
-    /** Active leaf of the session tree. `null` for a fresh session with no entries. */
-    leafEntryId: text("leaf_entry_id"),
-    /** Fork source. `forkedFromEntryId` is `null` for a whole-tree copy; SET NULL on source delete. */
+    /**
+     * The Motoko instance, of the kind's agent, that holds the conversation, and its session there.
+     * Each instance holds one: a rewind imports the kept history into a new one.
+     */
+    instance: text("instance").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    /** When the run going on was admitted; `null` while the session is idle or waits for the operator. */
+    runningSince: timestamp("running_since", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    /** SET NULL on source delete. */
     forkedFromSessionId: text("forked_from_session_id").references(
       (): AnyPgColumn => agentSessions.id,
       { onDelete: "set null" }
     ),
-    forkedFromEntryId: text("forked_from_entry_id"),
     ...timestamps,
     ...softDelete,
   },
@@ -76,84 +75,13 @@ export const agentSessions = agentSchema.table(
 
 export type AgentSession = InferSelectModel<typeof agentSessions>;
 
-export const AgentRunStatus = {
-  Active: "active",
-  Completed: "completed",
-  Cancelled: "cancelled",
-  Failed: "failed",
-} as const;
-
-export type AgentRunStatus =
-  (typeof AgentRunStatus)[keyof typeof AgentRunStatus];
-
-/**
- * One turn's durable workflow run. Separate from the session so retries do not share a row.
- */
-export const agentRuns = agentSchema.table(
-  "run",
-  {
-    id: text("id").primaryKey(),
-    sessionId: text("session_id")
-      .notNull()
-      .references(() => agentSessions.id, { onDelete: "cascade" }),
-    status: text("status")
-      .$type<AgentRunStatus>()
-      .notNull()
-      .default(AgentRunStatus.Active),
-    /** Provider/workflow-owned identifier used to stream, resume or cancel this run. */
-    externalRunId: text("external_run_id").notNull(),
-    metadata: jsonb("metadata").$type<JsonObject>().notNull().default({}),
-    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
-    endedAt: timestamp("ended_at", { withTimezone: true, mode: "date" }),
-  },
-  (table) => [
-    index("agent_run_session_status_idx").on(table.sessionId, table.status),
-    uniqueIndex("agent_run_external_id_idx").on(table.externalRunId),
-    uniqueIndex("agent_run_one_active_per_session_idx")
-      .on(table.sessionId)
-      .where(sql`${table.status} = 'active'`),
-  ]
-);
-
-export type AgentRun = InferSelectModel<typeof agentRuns>;
-
-/**
- * One tree node. `type`/`payload` stay opaque so the runtime can add entry types without a migration.
- * `seq` is a table-wide `bigserial` taken at insert; under one writer per session, `seq <= n` is everything persisted before this point.
- */
-export const agentSessionEntries = agentSchema.table(
-  "session_entry",
-  {
-    seq: bigserial("seq", { mode: "number" }).notNull(),
-    id: text("id").notNull(),
-    sessionId: text("session_id")
-      .notNull()
-      .references(() => agentSessions.id, { onDelete: "cascade" }),
-    parentId: text("parent_id"),
-    type: text("type").notNull(),
-    payload: jsonb("payload").$type<JsonObject>().notNull(),
-    timestamp: timestamp("timestamp", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.sessionId, table.id] }),
-    index("agent_session_entry_seq_idx").on(table.sessionId, table.seq),
-    index("agent_session_entry_parent_idx").on(table.sessionId, table.parentId),
-  ]
-);
-
-export type AgentSessionEntry = InferSelectModel<typeof agentSessionEntries>;
-
 /** The writing kind's extension row. The drafts a session works on hang off `writing_session_draft`. */
 export const writingAgentSessions = agentSchema.table("writing_session", {
   sessionId: text("session_id")
     .primaryKey()
     .references(() => agentSessions.id, { onDelete: "cascade" }),
-  /** Leaf entry the last lesson extraction read up to; the next run reads what came after. */
-  consolidatedLeafId: text("consolidated_leaf_id"),
+  /** Event cursor the last lesson extraction read up to; the next run reads what came after. */
+  consolidatedCursor: text("consolidated_cursor"),
   /** When that extraction ran; draft revisions after it are the next run's operator edits. */
   consolidatedAt: timestamp("consolidated_at", {
     withTimezone: true,
@@ -232,7 +160,7 @@ export const agentMemories = agentSchema.table(
       .$type<AgentMemoryStatus>()
       .notNull()
       .default(AgentMemoryStatus.Active),
-    /** One line; what the volatile context and the dashboard list show. */
+    /** One line; what a message's context and the dashboard list show. */
     title: text("title").notNull(),
     /** Markdown. Chunked and embedded like a post body. */
     content: text("content").notNull(),
@@ -338,70 +266,10 @@ export const agentQuotaConfigs = agentSchema.table("quota_config", {
 
 export type AgentQuotaConfig = InferSelectModel<typeof agentQuotaConfigs>;
 
-export const AgentApprovalStatus = {
-  Pending: "pending",
-  Approved: "approved",
-  Rejected: "rejected",
-} as const;
-
-export type AgentApprovalStatus =
-  (typeof AgentApprovalStatus)[keyof typeof AgentApprovalStatus];
-
-/**
- * A gated call a turn stopped on, keyed by the call. The rows of one run form a batch: the run
- * that resumes them starts once every row is decided, and runs each approved call exactly as it
- * was requested. A call the turn answered itself (its tier pre-approved, or refused by the turn's
- * own checks) is recorded decided, with no `decided_by`.
- */
-export const agentToolApprovals = agentSchema.table(
-  "tool_approval",
-  {
-    sessionId: text("session_id")
-      .notNull()
-      .references(() => agentSessions.id, { onDelete: "cascade" }),
-    toolCallId: text("tool_call_id").notNull(),
-    toolName: text("tool_name").notNull(),
-    /** The kind's identity for the call: tool, target and the state the operator was shown. */
-    approvalKey: text("approval_key").notNull(),
-    args: jsonb("args").$type<JsonObject>(),
-    status: text("status")
-      .$type<AgentApprovalStatus>()
-      .notNull()
-      .default(AgentApprovalStatus.Pending),
-    /** The operator's words, or the check's reason for a call the turn refused. */
-    comment: text("comment"),
-    decidedBy: text("decided_by").references(() => user.id, {
-      onDelete: "set null",
-    }),
-    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
-    /** The run whose turn stopped on the call; `null` for requests from before resumable turns. */
-    runId: text("run_id").references(() => agentRuns.id, {
-      onDelete: "set null",
-    }),
-    /**
-     * The run that resumes the batch, written with the decision that completed it. A batch whose
-     * resuming run never executed may be delivered again; one that did may not.
-     */
-    relayRunId: text("relay_run_id").references(() => agentRuns.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.sessionId, table.toolCallId] }),
-    index("agent_tool_approval_run_idx").on(table.runId),
-  ]
-);
-
-export type AgentToolApproval = InferSelectModel<typeof agentToolApprovals>;
-
 /** What produced the row: the turn, or a side job. A kind that adds a task adds its name here. */
 export const AgentUsageSource = {
   Turn: "turn",
   Compaction: "compaction",
-  BranchSummary: "branch_summary",
   Title: "title",
   Lessons: "lessons",
   Summary: "summary",
@@ -425,7 +293,7 @@ export type AgentCredentialSource =
   (typeof AgentCredentialSource)[keyof typeof AgentCredentialSource];
 
 /**
- * One billed provider call, attributed to the user. Entries cascade with the session, so usage lives here; `session_id` is SET NULL when the session goes.
+ * One billed provider call, attributed to the user. Outlives the conversation: `session_id` is SET NULL when the session goes.
  * `cost_micros` is the call's catalogue-priced `usage.cost.total` in micro-dollars; token columns are breakdown, not metering.
  */
 export const agentUsageLedger = agentSchema.table(
@@ -438,11 +306,6 @@ export const agentUsageLedger = agentSchema.table(
     sessionId: text("session_id").references(() => agentSessions.id, {
       onDelete: "set null",
     }),
-    runId: text("run_id").references(() => agentRuns.id, {
-      onDelete: "set null",
-    }),
-    /** Tree entry that carries this usage. `null` for a side job. */
-    entryId: text("entry_id"),
     kind: text("kind").notNull(),
     source: text("source").$type<AgentUsageSource>().notNull(),
     providerId: text("provider_id").notNull(),
