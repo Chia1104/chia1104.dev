@@ -3,6 +3,13 @@
 import type { ReactNode, TouchEvent, UIEvent, WheelEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type {
+  CompactionItem,
+  MessageItem,
+  RunNoticeItem,
+  SessionViewItem,
+  ToolItem,
+} from "@chia1104/motoko-wire";
 import {
   Button,
   Disclosure,
@@ -14,12 +21,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-import type {
-  AgentViewItem,
-  NoticeView,
-  TextMessageView,
-  ToolCallView,
-} from "@chia/agent-runtime/wire/fold";
+import { agentMessageDetailsSchema } from "@chia/agent-runtime/attachment";
+import type { AgentAttachment } from "@chia/agent-runtime/attachment";
 import TextShimmer from "@chia/ui/text-shimmer";
 import { cn } from "@chia/ui/utils/cn.util";
 
@@ -33,7 +36,7 @@ import {
   UserMessage,
 } from "./message.tsx";
 import { Notice } from "./notice.tsx";
-import { orbStateOf } from "./orb-state.ts";
+import { isLiveTool, orbStateOf } from "./orb-state.ts";
 import type { OrbState } from "./orb-state.ts";
 import { useAgentBusy, useAgentSession } from "./provider.tsx";
 import { AgentConnection } from "./store.ts";
@@ -46,14 +49,14 @@ const RowGap = {
 } as const;
 
 type RowGap = (typeof RowGap)[keyof typeof RowGap];
-type AssistantItemView = TextMessageView & { kind: "assistant" };
-type AgentItemView = AssistantItemView | NoticeView | ToolCallView;
-type ActivityItemView = AssistantItemView | ToolCallView;
-type OutputItemView = AssistantItemView | NoticeView;
+type NoticeItem = CompactionItem | RunNoticeItem;
+type AgentItem = MessageItem | NoticeItem | ToolItem;
+type ActivityItem = MessageItem | ToolItem;
+type OutputItem = MessageItem | NoticeItem;
 
 type AgentSegment =
-  | { kind: "activity"; key: string; items: ActivityItemView[] }
-  | { kind: "output"; key: string; item: OutputItemView };
+  | { kind: "activity"; key: string; items: ActivityItem[] }
+  | { kind: "output"; key: string; item: OutputItem };
 
 type ThreadRow =
   | {
@@ -61,14 +64,14 @@ type ThreadRow =
       key: string;
       messageId: string;
       text: string;
-      attachments?: TextMessageView["attachments"];
+      attachments?: AgentAttachment[];
       gapAfter: RowGap;
       at?: number;
     }
   | {
       kind: "agent";
       key: string;
-      items: AgentItemView[];
+      items: AgentItem[];
       segments: AgentSegment[];
       gapAfter: RowGap;
       badgeState: OrbState | null;
@@ -76,15 +79,17 @@ type ThreadRow =
   | { kind: "pending"; key: "pending"; text: string; gapAfter: RowGap }
   | { kind: "working"; key: "working"; gapAfter: RowGap };
 
-const itemKey = (item: AgentViewItem, index: number): string =>
+const itemKey = (item: SessionViewItem, index: number): string =>
   item.kind === "tool"
     ? `t:${item.toolCallId}`
     : item.kind === "notice"
       ? `n:${index}`
       : `m:${item.messageId}`;
 
-const isAgentItem = (item: AgentViewItem): item is AgentItemView =>
-  item.kind !== "user";
+/** A run the operator stopped, or that had nothing to answer, is not worth a line. */
+const isShown = (item: SessionViewItem): boolean =>
+  item.kind !== "notice" ||
+  (item.reason !== "aborted" && item.code !== "nothing_to_answer");
 
 /**
  * Splits a reply into arrival-ordered segments: consecutive thinking and tool calls share one
@@ -92,7 +97,7 @@ const isAgentItem = (item: AgentViewItem): item is AgentItemView =>
  * its text because the fold keeps the two channels as separate strings.
  */
 const segmentsOf = (
-  items: readonly AgentItemView[],
+  items: readonly AgentItem[],
   offset: number
 ): AgentSegment[] => {
   const segments: AgentSegment[] = [];
@@ -107,7 +112,7 @@ const segmentsOf = (
       }
       activity.items.push(item);
     }
-    if (item.kind === "notice" || (item.kind === "assistant" && item.text)) {
+    if (item.kind !== "tool" && (item.kind !== "assistant" || item.text)) {
       activity = null;
       segments.push({ kind: "output", key: `o:${key}`, item });
     }
@@ -118,10 +123,11 @@ const segmentsOf = (
 
 /** Consecutive agent-side items form one collapsible, virtualized reply. */
 const buildRows = (
-  items: readonly AgentViewItem[],
+  all: readonly SessionViewItem[],
   pendingPrompt: string | null,
   working: boolean
 ): ThreadRow[] => {
+  const items = all.filter(isShown);
   const rows: ThreadRow[] = [];
   let index = 0;
 
@@ -135,7 +141,8 @@ const buildRows = (
         key: `u:${item.messageId}`,
         messageId: item.messageId,
         text: item.text,
-        attachments: item.attachments,
+        attachments: agentMessageDetailsSchema.safeParse(item.details).data
+          ?.attachments,
         gapAfter: RowGap.Group,
         at: item.at,
       });
@@ -144,10 +151,10 @@ const buildRows = (
     }
 
     const groupStart = index;
-    const group: AgentItemView[] = [];
+    const group: AgentItem[] = [];
     while (index < items.length) {
       const groupItem = items[index];
-      if (!groupItem || !isAgentItem(groupItem)) break;
+      if (!groupItem || groupItem.kind === "user") break;
       group.push(groupItem);
       index++;
     }
@@ -179,11 +186,11 @@ const buildRows = (
   return rows;
 };
 
-const ToolItem = ({
+const ToolEntry = ({
   item,
   renderers,
 }: {
-  item: ToolCallView;
+  item: ToolItem;
   renderers?: ToolRenderers;
 }) =>
   item.approval ? (
@@ -192,8 +199,10 @@ const ToolItem = ({
     <ToolCall renderers={renderers} tool={item} />
   );
 
-const AgentOutputItem = ({ item }: { item: OutputItemView }) => {
-  if (item.kind === "notice") return <Notice notice={item} />;
+const AgentOutputItem = ({ item }: { item: OutputItem }) => {
+  if (item.kind === "notice" || item.kind === "compaction") {
+    return <Notice notice={item} />;
+  }
   return (
     <AssistantMessage
       actions={
@@ -253,9 +262,7 @@ const ActivitySegment = ({
 }) => {
   const activeTool = live
     ? segment.items.findLast(
-        (item): item is ToolCallView =>
-          item.kind === "tool" &&
-          (item.status === "running" || item.status === "awaiting_approval")
+        (item): item is ToolItem => item.kind === "tool" && isLiveTool(item)
       )
     : undefined;
   const label = live ? (activeTool?.label ?? thinkingLabel) : thoughtLabel;
@@ -272,7 +279,7 @@ const ActivitySegment = ({
         <Disclosure.Body className="flex min-w-0 flex-col gap-3">
           {segment.items.map((item) =>
             item.kind === "tool" ? (
-              <ToolItem
+              <ToolEntry
                 key={item.toolCallId}
                 item={item}
                 renderers={renderers}
@@ -377,9 +384,9 @@ const estimateRowSize = (row: ThreadRow | undefined) => {
       const itemSize =
         item.kind === "tool"
           ? TOOL_ROW_SIZE_PX
-          : item.kind === "notice"
-            ? NOTICE_ROW_SIZE_PX
-            : ASSISTANT_ROW_SIZE_PX;
+          : item.kind === "assistant"
+            ? ASSISTANT_ROW_SIZE_PX
+            : NOTICE_ROW_SIZE_PX;
       return size + itemSize + (index === 0 ? 0 : ITEM_GAP_PX);
     }, 0) +
     gap
@@ -641,11 +648,12 @@ export const Thread = ({ className, empty, renderers }: ThreadProps) => {
   const labels = useAgentLabels();
   const busy = useAgentBusy();
 
+  const hydrating = connection === AgentConnection.Hydrating;
   const showEmpty = items.length === 0 && !pendingPrompt;
   const last = items.at(-1);
   const streamingMessage =
     last?.kind === "assistant" && last.streaming && Boolean(last.text);
-  const working = connection === AgentConnection.Streaming && !streamingMessage;
+  const working = busy && !streamingMessage;
 
   const rows = useMemo(
     () => buildRows(items, pendingPrompt, working),
@@ -658,7 +666,7 @@ export const Thread = ({ className, empty, renderers }: ThreadProps) => {
       className={className}
       connection={connection}
       fallback={
-        connection === AgentConnection.Hydrating && items.length === 0 ? (
+        hydrating && items.length === 0 ? (
           <div className="flex min-h-40 items-center justify-center">
             <Spinner size="sm" />
           </div>

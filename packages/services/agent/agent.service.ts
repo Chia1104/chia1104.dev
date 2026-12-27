@@ -2,11 +2,8 @@ import type {
   AgentKindCaller,
   AgentKindCapabilities,
 } from "@chia/agent-host/kind";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
 import type { ThinkingLevel } from "@chia/agent-runtime/types";
-import type {
-  AgentAttachmentInput,
-  AgentWireEvent,
-} from "@chia/agent-runtime/wire/schema";
 import type { CallerTier } from "@chia/auth/tier";
 import { agentKindFloor } from "@chia/auth/tier";
 import {
@@ -16,7 +13,6 @@ import {
 import { toORPCError } from "@chia/service-kit/adapters/orpc";
 import type { ServiceContext } from "@chia/service-kit/context";
 import { AppError, AppErrorCode } from "@chia/service-kit/errors";
-import type { JsonObject } from "@chia/utils/json";
 import type { WorkflowControlClient } from "@chia/workflow-control/client";
 
 import type { BaseOSContext } from "../shared/context";
@@ -25,12 +21,9 @@ import type * as agentContracts from "./agent.contract";
 import type { AgentFactory } from "./agent.factory";
 
 /**
- * The oRPC package owns session, durable-run and maintenance. The host supplies a typed
- * factory with kind definitions and credential handling.
+ * The oRPC package owns a session's row and what a caller may do with it; Motoko owns the
+ * conversation. The host supplies a typed factory with kind definitions and bindings.
  */
-
-/** Where the caller stands against the usage quota right now; see `agent.usage.me`. */
-export type AgentUsageStanding = agentContracts.AgentUsageStanding;
 
 /**
  * Extends the resolved {@link Caller}: which tier a kind admits is the kind's registered
@@ -46,13 +39,6 @@ export interface AgentServiceCaller extends AgentKindCaller {
   context: AgentServiceContext;
 }
 
-/** Where to start tailing a run: one index per durable stream, since each is numbered on its own. */
-export interface AgentStreamCursor {
-  runId: string;
-  startIndex: number;
-  deltaStartIndex: number;
-}
-
 /**
  * Mirrors `agentModelRefSchema` structurally so this package has no provider-SDK dependency.
  */
@@ -61,6 +47,7 @@ export interface AgentModelRef {
   modelId: string;
 }
 
+/** Session-scoped calls reject with `NOT_FOUND` for a session that is not the caller's. */
 export interface AgentKindService {
   listSessions(
     caller: AgentServiceCaller,
@@ -77,19 +64,18 @@ export interface AgentKindService {
       model?: AgentModelRef;
       thinkingLevel?: ThinkingLevel;
       autoApprove?: string[];
-      runtimeConfig?: JsonObject;
     }
   ): Promise<agentContracts.AgentSessionDetail>;
 
   getSession(
     caller: AgentServiceCaller,
     input: { sessionId: string }
-  ): Promise<agentContracts.AgentSessionDetail | null>;
+  ): Promise<agentContracts.AgentSessionDetail>;
 
   deleteSession(
     caller: AgentServiceCaller,
     input: { sessionId: string }
-  ): Promise<boolean>;
+  ): Promise<void>;
 
   updateSettings(
     caller: AgentServiceCaller,
@@ -99,53 +85,42 @@ export interface AgentKindService {
       /** `null` unpins the session so it follows the kind default again. */
       model?: AgentModelRef | null;
       thinkingLevel?: ThinkingLevel;
-      activeToolNames?: string[] | null;
       autoApprove?: string[];
-      runtimeConfig?: JsonObject;
     }
-  ): Promise<agentContracts.AgentSessionDetail | null>;
+  ): Promise<agentContracts.AgentSessionDetail>;
 
-  /** Enqueues a turn on the session's durable run and returns immediately. Consume via {@link AgentKindService.stream}. */
-  prompt(
+  /**
+   * Admits a message and starts its run; the answer arrives through {@link AgentKindService.events}.
+   * `CONFLICT` while a run is going or waits for the operator.
+   */
+  submit(
     caller: AgentServiceCaller,
     input: {
       sessionId: string;
+      requestId: string;
       text: string;
-      template?: { name: string; args?: string[] };
+      command?: { name: string; args: string[] };
       attachments?: AgentAttachmentInput[];
     }
-  ): Promise<AgentStreamCursor & { startedRun: boolean }>;
+  ): Promise<{ submissionId: string }>;
 
-  /** Cursor to the start of the turn currently executing, or `null` when none is running. */
-  attach(
+  /** Carries on a run that ended without an answer, from where it stopped. */
+  continue(
     caller: AgentServiceCaller,
-    input: { sessionId: string }
-  ): Promise<AgentStreamCursor | null>;
+    input: { sessionId: string; requestId: string }
+  ): Promise<{ submissionId: string }>;
 
   /**
-   * Returns an async generator so the oRPC handler can hand the iterator to
-   * `asyncIteratorObject` without buffering.
+   * The conversation from `from`, or from its start, then live until `signal` aborts. The first
+   * batch is everything up to now.
    */
-  stream(
+  events(
     caller: AgentServiceCaller,
-    input: {
-      sessionId: string;
-      runId?: string;
-      startIndex?: number;
-      /** Merge token deltas from this index on; omitted means the coarse transcript only. */
-      deltaStartIndex?: number;
-    }
-  ): AsyncGenerator<AgentWireEvent, void, void>;
+    input: { sessionId: string; from?: string },
+    signal?: AbortSignal
+  ): AsyncGenerator<agentContracts.AgentEventBatch, void, void>;
 
-  abort(
-    caller: AgentServiceCaller,
-    input: { sessionId: string }
-  ): Promise<boolean>;
-
-  /**
-   * `null` when the session has no such request. `cursor` is `null` while other calls of the
-   * batch still wait on the operator: the decision is recorded and nothing runs yet.
-   */
+  /** Decides a waiting call; its run goes on once every call it waits for is decided. */
   approve(
     caller: AgentServiceCaller,
     input: {
@@ -154,44 +129,37 @@ export interface AgentKindService {
       approved: boolean;
       comment?: string;
     }
-  ): Promise<{ cursor: AgentStreamCursor | null } | null>;
+  ): Promise<void>;
 
-  /**
-   * Compacts the active branch and returns the rebuilt detail. `CONFLICT` while a turn runs,
-   * an approval is undecided, or the branch has nothing to condense.
-   */
+  /** Stops the run going on, or the one that waits for the operator. */
+  abort(
+    caller: AgentServiceCaller,
+    input: { sessionId: string }
+  ): Promise<void>;
+
+  /** Asks for a compaction; the events show it start and end. `CONFLICT` as in `submit`. */
   compact(
     caller: AgentServiceCaller,
     input: { sessionId: string; customInstructions?: string }
-  ): Promise<agentContracts.AgentSessionDetail | null>;
+  ): Promise<void>;
 
   /**
-   * Rewinds in place: the leaf moves to `entryId`. `CONFLICT` while a turn runs or an
-   * approval is undecided.
+   * Rewinds in place to before a user message, which leaves the conversation with what followed
+   * it. `CONFLICT` while a run is going or waits for the operator, here and in {@link fork}.
    */
-  navigate(
+  rewind(
     caller: AgentServiceCaller,
-    input: {
-      sessionId: string;
-      entryId: string;
-      summarize?: boolean;
-      label?: string;
-    }
-  ): Promise<agentContracts.AgentSessionDetail | null>;
+    input: { sessionId: string; messageId: string }
+  ): Promise<agentContracts.AgentSessionDetail>;
 
   /**
-   * Copies the session into a new one — the branch below `entryId` or the whole tree — with
-   * kind state as it stands now. Same refusals as {@link navigate}.
+   * Copies the conversation into a new session, whole or up to `messageId`: before a user
+   * message, or through a reply. Kind state is copied as it stands now.
    */
   fork(
     caller: AgentServiceCaller,
-    input: {
-      sessionId: string;
-      entryId?: string;
-      position?: "before" | "at";
-      title?: string;
-    }
-  ): Promise<agentContracts.AgentSessionDetail | null>;
+    input: { sessionId: string; messageId?: string; title?: string }
+  ): Promise<agentContracts.AgentSessionDetail>;
 
   /**
    * Returns a human-readable reason when the pair is unusable for this caller, or `null` when

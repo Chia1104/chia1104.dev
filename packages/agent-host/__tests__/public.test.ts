@@ -1,4 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import type { Context } from "@earendil-works/pi-ai";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+} from "@earendil-works/pi-ai/providers/faux";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   ContentReadPort,
@@ -6,35 +11,31 @@ import type {
 } from "@chia/agent-content/types";
 import type { PublicConfig } from "@chia/agent-public/config";
 import { PUBLIC_AGENT_KIND } from "@chia/agent-public/models";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
+import type { GuardProvider } from "@chia/ai/guard/provider";
 import { CallerTier } from "@chia/auth/tier";
 
-import type { PublicAgentState } from "../src/public";
+import { capabilitiesOf } from "../src/kind";
 
-import { callerOf, db, turnContextOf } from "./kind.fixture";
+import { callerOf, db, runPrepared, sessionRowOf } from "./kind.fixture";
 
 const feeds = vi.hoisted(() => ({
   getFeedById: vi.fn(),
 }));
+const users = vi.hoisted(() => ({ isSignedInUser: vi.fn() }));
 
 vi.mock("@chia/db/repos/feeds", () => feeds);
+vi.mock("@chia/db/repos/users", () => users);
 
-const { createPublicAgentExecutor, createPublicAgentKind } =
+const { createPublicAgentAdmitter, createPublicAgentExecutor } =
   await import("../src/public");
 
-const caller = callerOf(CallerTier.Guest, "guest");
+const row = sessionRowOf({ kind: PUBLIC_AGENT_KIND, userId: "user-1" });
 
-/** A public session owned by `userId`, under the operator's `config`. */
-const contextOf = (userId: string, config: PublicConfig = {}) =>
-  turnContextOf<PublicAgentState, PublicConfig>({
-    state: {},
-    config,
-    row: { kind: PUBLIC_AGENT_KIND, userId },
-  });
-
-const selectionOf = (feedId: number) => ({
-  type: "selection" as const,
+const selectionOf = (feedId: number): AgentAttachmentInput => ({
+  type: "selection",
   text: "Selected words",
-  source: { type: "feed" as const, id: feedId, locale: "en" },
+  source: { type: "feed", id: feedId, locale: "en" },
 });
 
 const port: ContentReadPort = {
@@ -48,14 +49,48 @@ const profile: ProfileReadPort = {
   listPublished: () => Promise.resolve([]),
 };
 
-describe("createPublicAgentKind", () => {
-  const kind = createPublicAgentKind();
+const guardOf = (injection: number): GuardProvider => ({
+  id: "test-guard",
+  checkMessage: () => Promise.resolve({ injection, inappropriate: 0 }),
+  checkDocument: () => Promise.resolve({ injection: 0 }),
+});
+
+const admit = (
+  options: {
+    attachments?: AgentAttachmentInput[];
+    config?: PublicConfig;
+    guard?: GuardProvider;
+  } = {}
+) =>
+  createPublicAgentAdmitter({
+    createContentPort: () => port,
+    guard: options.guard ?? null,
+  }).admit({
+    caller: callerOf(CallerTier.Guest, "user-1"),
+    db,
+    row,
+    state: {},
+    config: options.config ?? {},
+    text: "Hello",
+    attachments: options.attachments ?? [],
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  users.isSignedInUser.mockResolvedValue(false);
+});
+
+describe("createPublicAgentAdmitter", () => {
+  const kind = createPublicAgentAdmitter({
+    createContentPort: () => port,
+    guard: null,
+  });
 
   it("admits guests and lists read tools plus the report, no commands and no skills", () => {
     expect(kind.kind).toBe(PUBLIC_AGENT_KIND);
     expect(kind.minTier).toBe(CallerTier.Guest);
 
-    const capabilities = kind.capabilities();
+    const capabilities = capabilitiesOf(kind);
     expect(capabilities.tools.map((tool) => tool.name)).toEqual([
       "search_posts",
       "get_post",
@@ -65,11 +100,6 @@ describe("createPublicAgentKind", () => {
       "fetch_url",
       "report_issue",
     ]);
-    expect(
-      capabilities.tools
-        .filter((tool) => tool.name !== "report_issue")
-        .every((tool) => tool.tier === "read")
-    ).toBe(true);
     expect(capabilities.commands).toEqual([]);
     expect(capabilities.skills).toEqual([]);
   });
@@ -80,160 +110,143 @@ describe("createPublicAgentKind", () => {
     await expect(kind.state.detail(db, "session-1", {})).resolves.toEqual({});
   });
 
-  it("admits the post being read when it is published", async () => {
+  it("admits a published post or a selection from one, and nothing else", async () => {
     feeds.getFeedById.mockResolvedValue({ id: 3 });
     await expect(
-      kind.state.attach?.(caller, db, "session-1", [
-        { type: "feed", id: 3, locale: "en" },
-      ])
-    ).resolves.toBeUndefined();
+      admit({
+        attachments: [{ type: "feed", id: 3, locale: "en" }, selectionOf(3)],
+      })
+    ).resolves.toMatchObject({ message: { text: "Hello" } });
     expect(feeds.getFeedById).toHaveBeenCalledWith(db, {
       feedId: 3,
       published: true,
     });
 
     feeds.getFeedById.mockResolvedValue(null);
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [
-        { type: "feed", id: 4, locale: "en" },
-      ])
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-  });
-
-  it("admits a selection from a published post and nothing else", async () => {
-    feeds.getFeedById.mockResolvedValue({ id: 3 });
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [selectionOf(3)])
-    ).resolves.toBeUndefined();
-    expect(feeds.getFeedById).toHaveBeenCalledWith(db, {
-      feedId: 3,
-      published: true,
-    });
-
-    feeds.getFeedById.mockResolvedValue(null);
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [selectionOf(4)])
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [{ type: "draft", id: 1 }])
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [{ type: "report", id: 1 }])
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(
-      kind.state.attach?.(caller, db, "session-1", [
-        {
-          type: "selection",
-          text: "Selected words",
-          source: {
-            type: "draft",
-            id: 1,
-            locale: "en",
-            startLine: 1,
-            endLine: 1,
-          },
+    for (const attachment of [
+      { type: "feed" as const, id: 4, locale: "en" },
+      selectionOf(4),
+    ]) {
+      await expect(admit({ attachments: [attachment] })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
+    for (const attachment of [
+      { type: "draft" as const, id: 1 },
+      { type: "report" as const, id: 1 },
+      {
+        type: "selection" as const,
+        text: "Selected words",
+        source: {
+          type: "draft" as const,
+          id: 1,
+          locale: "en",
+          startLine: 1,
+          endLine: 1,
         },
-      ])
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      },
+    ]) {
+      await expect(admit({ attachments: [attachment] })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+    }
   });
-});
 
-const reportPort = {
-  submit: () => Promise.resolve({ id: 1 }),
-};
-
-describe("createPublicAgentExecutor", () => {
-  it("prepares read-only tools over the host's ports for a guest", async () => {
-    const executor = createPublicAgentExecutor({
-      createContentPort: () => port,
-      createProfilePort: () => profile,
-      guard: null,
-      createWebPort: () => {
-        throw new Error("web access is off in this test");
-      },
-      createReportPort: () => {
-        throw new Error("a guest cannot report");
-      },
-      isSignedIn: () => Promise.resolve(false),
+  it("turns away a message the guard flags", async () => {
+    await expect(admit({ guard: guardOf(0.98) })).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
     });
-
-    const turn = await executor.prepareTurn(contextOf("guest"));
-
-    expect(turn.tools.map((tool) => tool.name)).toEqual([
-      "search_posts",
-      "get_post",
-      "list_posts",
-      "list_tags",
-    ]);
-    expect(turn.settle).toBeUndefined();
+    await expect(admit({ guard: guardOf(0.1) })).resolves.toBeDefined();
   });
 
-  it("grants web access only to a signed-in owner, with the config on and a guard set", async () => {
-    const guard = {
-      id: "test-guard",
-      checkMessage: () => Promise.resolve({ injection: 0, inappropriate: 0 }),
-      checkDocument: () => Promise.resolve({ injection: 0 }),
-    };
-    const toolNames = async (options: {
+  it("offers the web only to a signed-in owner, with the config on and a guard set", async () => {
+    const withheld = async (options: {
       guarded: boolean;
       signedIn: boolean;
       webAccess: boolean;
     }) => {
-      const executor = createPublicAgentExecutor({
-        createContentPort: () => port,
-        createProfilePort: () => profile,
-        guard: options.guarded ? guard : null,
-        createWebPort: () => ({
-          search: () => Promise.resolve([]),
-          fetchPage: (url) => Promise.resolve({ url, text: "" }),
-        }),
-        createReportPort: () => reportPort,
-        isSignedIn: () => Promise.resolve(options.signedIn),
+      users.isSignedInUser.mockResolvedValue(options.signedIn);
+      const { tools } = await admit({
+        guard: options.guarded ? guardOf(0) : undefined,
+        config: { webAccess: options.webAccess },
       });
-      const turn = await executor.prepareTurn(
-        contextOf("user-1", { webAccess: options.webAccess })
-      );
-      return turn.tools.map((tool) => tool.name);
+      return tools;
     };
 
     await expect(
-      toolNames({ guarded: true, signedIn: true, webAccess: true })
-    ).resolves.toContain("web_search");
+      withheld({ guarded: true, signedIn: true, webAccess: true })
+    ).resolves.toEqual({ remove: [] });
+    await expect(
+      withheld({ guarded: true, signedIn: false, webAccess: true })
+    ).resolves.toEqual({ remove: ["web_search", "fetch_url", "report_issue"] });
     for (const denied of [
       { guarded: false, signedIn: true, webAccess: true },
-      { guarded: true, signedIn: false, webAccess: true },
       { guarded: true, signedIn: true, webAccess: false },
     ]) {
-      await expect(toolNames(denied)).resolves.not.toContain("web_search");
+      await expect(withheld(denied)).resolves.toEqual({
+        remove: ["web_search", "fetch_url"],
+      });
     }
   });
+});
 
-  it("grants reporting to a signed-in owner, bound to them and the session", async () => {
-    const createReportPort = vi.fn(() => reportPort);
-    const prepare = (signedIn: boolean) =>
-      createPublicAgentExecutor({
-        createContentPort: () => port,
-        createProfilePort: () => profile,
-        guard: null,
-        createWebPort: () => {
-          throw new Error("web access is off in this test");
+describe("createPublicAgentExecutor", () => {
+  const createReportPort = vi.fn(() => ({
+    submit: () => Promise.resolve({ id: 1 }),
+  }));
+  const createWebPort = vi.fn(() => ({
+    search: () => Promise.resolve([]),
+    fetchPage: (url: string) => Promise.resolve({ url, text: "" }),
+  }));
+  const prepare = (
+    config: PublicConfig = {},
+    guard: GuardProvider | null = null
+  ) =>
+    createPublicAgentExecutor({
+      createContentPort: () => port,
+      createProfilePort: () => profile,
+      guard,
+      createWebPort,
+      createReportPort,
+    }).prepareRun({ db, row, config });
+
+  it("runs with the operator's instructions, and fails a call the visitor was not granted", async () => {
+    const seen: Context[] = [];
+    const events = await runPrepared(
+      await prepare({ instructions: "Speak like a pirate.", webAccess: true }),
+      PUBLIC_AGENT_KIND,
+      [
+        (context) => {
+          seen.push(context);
+          return fauxAssistantMessage(
+            [fauxToolCall("web_search", { query: "hono" })],
+            { stopReason: "toolUse" }
+          );
         },
-        createReportPort,
-        isSignedIn: () => Promise.resolve(signedIn),
-      }).prepareTurn(contextOf("user-1"));
+        fauxAssistantMessage("I cannot search."),
+      ]
+    );
 
-    const granted = await prepare(true);
-    expect(granted.tools.map((tool) => tool.name)).toContain("report_issue");
+    expect(JSON.stringify(seen[0])).toContain("Speak like a pirate.");
+    expect(events.find((event) => event.type === "tool:end")).toMatchObject({
+      status: "error",
+      error: expect.stringContaining("not available"),
+    });
+    expect(createWebPort).not.toHaveBeenCalled();
+    expect(createReportPort).not.toHaveBeenCalled();
+  });
+
+  it("grants a signed-in owner the web behind the guard and reporting bound to them", async () => {
+    users.isSignedInUser.mockResolvedValue(true);
+
+    const prepared = await prepare({ webAccess: true }, guardOf(0));
+
+    expect(prepared.settle).toBeUndefined();
+    expect(createWebPort).toHaveBeenCalledOnce();
     expect(createReportPort).toHaveBeenCalledWith({
       db,
       reporterId: "user-1",
       sessionId: "session-1",
     });
-
-    createReportPort.mockClear();
-    const guest = await prepare(false);
-    expect(guest.tools.map((tool) => tool.name)).not.toContain("report_issue");
-    expect(createReportPort).not.toHaveBeenCalled();
   });
 });

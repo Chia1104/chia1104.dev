@@ -113,7 +113,7 @@ describe("generateSessionTitle", () => {
     expect(onUsage).toHaveBeenCalledExactlyOnceWith({
       providerId: "vercel-ai-gateway",
       modelId: HOUSE_MODELS.cheap,
-      usage: aborted.usage,
+      usage: { input: 40, output: 3, cacheRead: 0, cacheWrite: 0, cost: 0 },
     });
   });
 

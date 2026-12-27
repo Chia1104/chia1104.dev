@@ -8,7 +8,7 @@ import * as z from "zod";
 
 import { ContentToolName } from "@chia/agent-content/tools/registry";
 
-import { DefaultToolBody } from "../tool-call.tsx";
+import { DefaultToolBody, NoResults } from "../tool-call.tsx";
 import type { ToolRenderer, ToolRenderers } from "../tool-call.tsx";
 
 /**
@@ -95,7 +95,7 @@ const SearchPosts: ToolRenderer = ({ tool }) => {
   const parsed = searchDetails.safeParse(tool.details);
   if (!parsed.success) return <DefaultToolBody tool={tool} />;
   if (parsed.data.hits.length === 0) {
-    return <p className="text-muted text-xs">{tool.summary}</p>;
+    return <NoResults />;
   }
   return (
     <ul className="flex flex-col gap-2.5">

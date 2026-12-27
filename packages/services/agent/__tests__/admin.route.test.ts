@@ -62,7 +62,6 @@ const factory = {
   load: vi.fn(() => Promise.resolve(undefined)),
   create: vi.fn(() => Promise.resolve(undefined)),
   createAdmin: vi.fn(() => Promise.resolve(service)),
-  createUsage: vi.fn(() => Promise.reject(new Error("unused"))),
 } satisfies AgentFactory;
 
 const it = orpcIt.extend("context", ({ session }) =>

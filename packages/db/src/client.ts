@@ -1,6 +1,7 @@
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgAsyncDatabase } from "drizzle-orm/pg-core";
+import type { Pool } from "pg";
 
 import { reportError } from "@chia/observability/report";
 import { switchEnv } from "@chia/utils/config";
@@ -9,10 +10,13 @@ import { env as internalEnv } from "./env.ts";
 import { relations } from "./schemas/relations.ts";
 import { storableCodecs } from "./storable.ts";
 
-/** Query surface for repositories. The driver and its transactions both satisfy it, so `withAgentSessionLock` can reuse them on `tx`. */
+/** Query surface for repositories. The driver and its transactions both satisfy it, so a repository runs on either. */
 export type DB = PgAsyncDatabase<NodePgQueryResultHKT, typeof relations>;
 
-const connections = new Map<string, Promise<DB>>();
+/** A connection, with its pool for what runs its own SQL on this database. */
+export type DatabaseConnection = DB & { $client: Pool };
+
+const connections = new Map<string, Promise<DatabaseConnection>>();
 
 export async function getConnection(url: string) {
   const existingConnection = connections.get(url);
@@ -57,5 +61,6 @@ export const resolveDatabaseUrl = (env?: string): string =>
     local: () => internalEnv.LOCAL_DATABASE_URL ?? "",
   });
 
-export const connectDatabase = async (env?: string): Promise<DB> =>
-  await getConnection(resolveDatabaseUrl(env));
+export const connectDatabase = async (
+  env?: string
+): Promise<DatabaseConnection> => await getConnection(resolveDatabaseUrl(env));

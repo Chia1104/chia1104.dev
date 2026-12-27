@@ -18,6 +18,7 @@
     "@chia/ai": "workspace:*",
     "@chia/db": "workspace:*",
     "@chia/services": "workspace:*",
+    "@chia1104/motoko-durable": "catalog:agent",
     "@chiastack/tsconfig": "catalog:chiastack",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:drizzle",

@@ -1,6 +1,6 @@
 import { AppError, appErrorCodeFromStatus } from "@chia/service-kit/errors";
 
-import type { AgentMessagePayload } from "./agent.schema";
+import type { AgentSessionStart } from "./agent.schema";
 import {
   startedRunId,
   workflowControlErrorSchema,
@@ -29,13 +29,6 @@ export interface CreateWorkflowControlClientOptions {
   url: string;
   token: string;
   fetch?: WorkflowControlFetch;
-}
-
-export interface AgentSessionStartRequest {
-  sessionId: string;
-  runId: string;
-  userId: string;
-  message: AgentMessagePayload;
 }
 
 const CONTROL_TIMEOUT_MS = 30_000;
@@ -72,17 +65,10 @@ export const createWorkflowControlClient = ({
   };
 
   return {
-    async startAgentSession(request: AgentSessionStartRequest) {
+    async startAgentSession(request: AgentSessionStart) {
       return startedRunId(
         await execute({ type: "agent-session:start", request })
       );
-    },
-    async resumeAgentAbort(runId: string, reason: string) {
-      await execute({
-        type: "agent-abort:resume",
-        runId,
-        payload: { reason },
-      });
     },
     async startFeedIndex(feedID: number, scope?: FeedChangeScope) {
       return startedRunId(

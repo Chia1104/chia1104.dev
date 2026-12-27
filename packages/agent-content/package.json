@@ -16,10 +16,6 @@
     "./tools/registry": {
       "types": "./src/tools/registry.ts",
       "default": "./src/tools/registry.ts"
-    },
-    "./tools/summarize": {
-      "types": "./src/tools/summarize.ts",
-      "default": "./src/tools/summarize.ts"
     }
   },
   "scripts": {
@@ -34,6 +30,7 @@
     "@chia/ai": "workspace:*",
     "@chia/db": "workspace:*",
     "@chia/utils": "workspace:*",
+    "@chia1104/motoko-core": "catalog:agent",
     "zod": "catalog:"
   },
   "devDependencies": {

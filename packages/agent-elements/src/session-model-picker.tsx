@@ -15,15 +15,10 @@ import type { ModelPickerProps } from "./model-picker.tsx";
 import {
   useAgentBusy,
   useAgentModels,
-  useAgentSession,
   useSessionDetail,
   useUpdateSettings,
 } from "./provider.tsx";
-import {
-  AgentConnection,
-  findAgentModel,
-  pinnedModelUnavailable,
-} from "./store.ts";
+import { findAgentModel, pinnedModelUnavailable } from "./store.ts";
 import type {
   AgentModel,
   AgentSessionDetail,
@@ -59,9 +54,7 @@ export const SessionModelPicker = (props: SessionModelPickerProps) => {
   const models = useAgentModels().data;
   const labels = useAgentLabels();
   const updateSettings = useUpdateSettings();
-  const busy = useAgentSession(
-    (state) => state.connection !== AgentConnection.Idle
-  );
+  const busy = useAgentBusy();
   const [draftLevel, setDraftLevel] = useState<AgentThinkingLevel | null>(null);
 
   const defaultName = defaultModelNameOf(settings, models);

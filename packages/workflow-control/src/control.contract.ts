@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import { agentMessagePayloadSchema } from "./agent.schema";
+import { agentSessionStartSchema } from "./agent.schema";
 
 /** Which www pages a feed write changes: its own article, or every listing as well. */
 export const FeedChangeScope = {
@@ -11,23 +11,10 @@ export const FeedChangeScope = {
 export type FeedChangeScope =
   (typeof FeedChangeScope)[keyof typeof FeedChangeScope];
 
-const agentSessionRequestSchema = z.object({
-  sessionId: z.string(),
-  runId: z.string(),
-  userId: z.string(),
-  message: agentMessagePayloadSchema,
-});
-
 export const workflowControlCommandSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("agent-session:start"),
-    request: agentSessionRequestSchema,
-  }),
-  z.object({
-    type: z.literal("agent-abort:resume"),
-    /** The `agent.run` id, not the workflow run id. */
-    runId: z.string(),
-    payload: z.object({ reason: z.string() }),
+    request: agentSessionStartSchema,
   }),
   z.object({
     type: z.literal("feed-index:start"),

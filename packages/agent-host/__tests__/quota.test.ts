@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallerTier } from "@chia/auth/tier";
+import type { DB } from "@chia/db/client";
 import { AgentCredentialSource } from "@chia/db/schema";
 import type { AgentQuotaConfig } from "@chia/db/schema";
 import { isAppError } from "@chia/service-kit/errors";
@@ -18,7 +19,9 @@ const { repo } = vi.hoisted(() => ({
     getAgentQuotaConfig: vi.fn(),
     sumAgentUsageCost: vi.fn(),
     lockAgentUser: vi.fn(),
-    countRunningAgentTurns: vi.fn(),
+    countRunningAgentSessions: vi.fn(),
+    readAgentSessionRunning: vi.fn(),
+    moveAgentSessionRunning: vi.fn(),
   },
 }));
 
@@ -30,7 +33,9 @@ vi.mock("@chia/db/repos/agent/usage", () => ({
 }));
 vi.mock("@chia/db/repos/agent", () => ({
   lockAgentUser: repo.lockAgentUser,
-  countRunningAgentTurns: repo.countRunningAgentTurns,
+  countRunningAgentSessions: repo.countRunningAgentSessions,
+  readAgentSessionRunning: repo.readAgentSessionRunning,
+  moveAgentSessionRunning: repo.moveAgentSessionRunning,
 }));
 
 const row = (overrides: Partial<AgentQuotaConfig> = {}): AgentQuotaConfig => ({
@@ -198,73 +203,88 @@ describe("assertWithinAgentQuota", () => {
   });
 });
 
-describe("assertBelowRunningTurnCap", () => {
+describe("claimRunningTurn", () => {
   const session = { tier: CallerTier.Session, userId: "user-1" };
+  const now = new Date("2026-08-29T10:00:00Z");
+  const claim = async (
+    caller: { tier: CallerTier; userId: string } = session
+  ) => {
+    const { claimRunningTurn } = await import("../src/quota");
+    return claimRunningTurn(db, caller, "session-1", now);
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(db, {
+      transaction: (run: (tx: DB) => Promise<Date | null>) => run(db),
+    });
     repo.getAgentQuotaConfig.mockResolvedValue(undefined);
-    repo.lockAgentUser.mockResolvedValue(undefined);
-    repo.countRunningAgentTurns.mockResolvedValue(0);
+    repo.countRunningAgentSessions.mockResolvedValue(0);
+    repo.readAgentSessionRunning.mockResolvedValue(null);
   });
 
-  it("never counts Root", async () => {
-    const { assertBelowRunningTurnCap } = await import("../src/quota");
-    await assertBelowRunningTurnCap(db, {
-      tier: CallerTier.Root,
-      userId: "admin",
+  it("marks the operator's session without counting", async () => {
+    await claim({ tier: CallerTier.Root, userId: "admin" });
+    expect(repo.countRunningAgentSessions).not.toHaveBeenCalled();
+    expect(repo.moveAgentSessionRunning).toHaveBeenCalledWith(db, "session-1", {
+      from: null,
+      to: now,
     });
-    expect(repo.lockAgentUser).not.toHaveBeenCalled();
-    expect(repo.countRunningAgentTurns).not.toHaveBeenCalled();
   });
 
-  it("locks the user before counting their running turns", async () => {
-    const { assertBelowRunningTurnCap } = await import("../src/quota");
-    const order: string[] = [];
-    repo.lockAgentUser.mockImplementation(async () => {
-      order.push("lock");
-    });
-    repo.countRunningAgentTurns.mockImplementation(async () => {
-      order.push("count");
-      return 2;
-    });
+  it("locks the user before counting their other sessions, then marks this one", async () => {
+    repo.countRunningAgentSessions.mockResolvedValue(2);
 
-    await assertBelowRunningTurnCap(db, session);
+    await claim();
 
-    expect(order).toEqual(["lock", "count"]);
+    const order = [
+      repo.lockAgentUser,
+      repo.countRunningAgentSessions,
+      repo.moveAgentSessionRunning,
+    ].map((step) => step.mock.invocationCallOrder[0] ?? 0);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(repo.lockAgentUser).toHaveBeenCalledWith(db, "user-1");
-    expect(repo.countRunningAgentTurns).toHaveBeenCalledWith(db, {
+    expect(repo.countRunningAgentSessions).toHaveBeenCalledWith(db, {
       userId: "user-1",
-      turnKey: "turn",
+      since: new Date("2026-08-29T09:30:00Z"),
+      exceptSessionId: "session-1",
     });
+  });
+
+  it("puts the earlier mark back when the session did not take the run", async () => {
+    const held = new Date("2026-08-29T09:59:00Z");
+    repo.readAgentSessionRunning.mockResolvedValue(held);
+
+    await (await claim()).release();
+
+    expect(repo.moveAgentSessionRunning).toHaveBeenLastCalledWith(
+      db,
+      "session-1",
+      { from: now, to: held }
+    );
   });
 
   it("refuses at the cap, saying how many are running", async () => {
-    const { assertBelowRunningTurnCap } = await import("../src/quota");
-    repo.countRunningAgentTurns.mockResolvedValue(3);
+    repo.countRunningAgentSessions.mockResolvedValue(3);
 
-    const error = await assertBelowRunningTurnCap(db, session).catch(
-      (cause: unknown) => cause
-    );
+    const error = await claim().catch((cause: unknown) => cause);
 
     expect(isAppError(error) && error.code).toBe("TOO_MANY_REQUESTS");
     expect(isAppError(error) && error.data).toEqual({
       runningTurns: 3,
       maxRunningTurns: 3,
     });
+    expect(repo.moveAgentSessionRunning).not.toHaveBeenCalled();
   });
 
   it("follows the operator's cap, and zero closes new turns", async () => {
-    const { assertBelowRunningTurnCap } = await import("../src/quota");
     repo.getAgentQuotaConfig.mockResolvedValue(row({ maxRunningTurns: 5 }));
-    repo.countRunningAgentTurns.mockResolvedValue(4);
-    await assertBelowRunningTurnCap(db, session);
+    repo.countRunningAgentSessions.mockResolvedValue(4);
+    await claim();
 
     repo.getAgentQuotaConfig.mockResolvedValue(row({ maxRunningTurns: 0 }));
-    repo.countRunningAgentTurns.mockResolvedValue(0);
-    await expect(assertBelowRunningTurnCap(db, session)).rejects.toThrow(
-      "closed"
-    );
+    repo.countRunningAgentSessions.mockResolvedValue(0);
+    await expect(claim()).rejects.toThrow("closed");
   });
 });
 
@@ -277,7 +297,7 @@ describe("readAgentUsageStanding", () => {
       row({ resetTimeZone: "Asia/Taipei" })
     );
     repo.sumAgentUsageCost.mockResolvedValue(120_000);
-    repo.countRunningAgentTurns.mockResolvedValue(1);
+    repo.countRunningAgentSessions.mockResolvedValue(1);
   });
 
   it("reports a limited caller's allowance, spend, week and running turns", async () => {

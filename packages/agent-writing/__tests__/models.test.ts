@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  accessOf,
   AgentProvider,
-  createAgentModels,
   HOUSE_ACCESS,
   NO_ACCESS,
   UnknownAgentModelError,
@@ -14,7 +12,6 @@ import {
   DEFAULT_WRITING_MODEL,
   isWritingModel,
   listWritingModels,
-  resolveWritingModel,
   WRITING_SESSION_DEFAULTS,
 } from "../src/models.ts";
 
@@ -79,63 +76,6 @@ describe("isWritingModel", () => {
         NO_ACCESS
       )
     ).toBe(false);
-  });
-});
-
-describe("resolveWritingModel", () => {
-  it("resolves the session default without any caller-supplied key", () => {
-    const model = resolveWritingModel(DEFAULT_WRITING_MODEL);
-
-    expect(model.id).toBe(DEFAULT_WRITING_MODEL.modelId);
-  });
-
-  it("resolves the same vendor through either provider", () => {
-    const credentials = { anthropic: "sk-test" };
-    const viaGateway = resolveWritingModel({
-      providerId: AgentProvider.Gateway,
-      modelId: "anthropic/claude-sonnet-5",
-    });
-    const native = resolveWritingModel(
-      { providerId: AgentProvider.Anthropic, modelId: "claude-sonnet-5" },
-      createAgentModels(credentials),
-      accessOf(credentials)
-    );
-
-    expect(viaGateway.provider).toBe(AgentProvider.Gateway);
-    expect(native.provider).toBe(AgentProvider.Anthropic);
-  });
-
-  it("runs the gateway on the caller's own gateway key when they brought one", async () => {
-    const credentials = { gateway: "vck-test" };
-    const models = createAgentModels(credentials);
-    const model = resolveWritingModel(
-      DEFAULT_WRITING_MODEL,
-      models,
-      accessOf(credentials)
-    );
-
-    expect(model.provider).toBe(AgentProvider.Gateway);
-    expect((await models.getAuth(AgentProvider.Gateway))?.auth.apiKey).toBe(
-      "vck-test"
-    );
-  });
-
-  it("refuses a gateway model outside the two admitted vendors", () => {
-    expect(() =>
-      resolveWritingModel({
-        providerId: AgentProvider.Gateway,
-        modelId: "google/gemini-3.1-pro",
-      })
-    ).toThrow(UnknownAgentModelError);
-  });
-
-  it("refuses a native model when the caller supplied no key for it", () => {
-    expect(() =>
-      resolveWritingModel({
-        providerId: AgentProvider.OpenAI,
-        modelId: "gpt-5.2",
-      })
-    ).toThrow(UnknownAgentModelError);
   });
 });
 

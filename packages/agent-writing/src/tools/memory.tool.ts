@@ -1,7 +1,7 @@
+import type { ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { defineTool, jsonBlock } from "@chia/agent-runtime/tools";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
+import { defineAgentTool, jsonBlock } from "@chia/agent-runtime/tools";
 import {
   ContextDetail,
   buildDocumentContext,
@@ -10,6 +10,7 @@ import { MarkdownFormat } from "@chia/ai/embeddings/markdown";
 import { RERANK_ANSWERABLE_FLOOR } from "@chia/ai/rerank/provider";
 import { AgentMemoryKind } from "@chia/db/schema";
 
+import { WritingToolTier } from "../types.ts";
 import type {
   MemoryFreshness,
   MemoryHit,
@@ -36,8 +37,10 @@ const MAX_SEARCH_LIMIT = 10;
  */
 const MEMORY_BODY_TOKEN_BUDGET = 8_000;
 
-export const saveMemorySpec = {
+export const saveMemoryTool = defineAgentTool({
   name: ToolName.SaveMemory,
+  label: "Save memory",
+  tier: WritingToolTier.Draft,
   description:
     "Remember a verified fact for future sessions: a version number, an API signature, a " +
     "benchmark figure, a decision the operator made. Record the conclusion with its source, not " +
@@ -65,36 +68,33 @@ export const saveMemorySpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const saved = await ports.memory.save(
+      {
+        kind: AgentMemoryKind.Fact,
+        title: params.title,
+        content: params.content,
+        sourceUrl: params.sourceUrl,
+      },
+      signal
+    );
 
-export const saveMemoryTool = defineTool(
-  saveMemorySpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const saved = await context.memory.save(
-        {
-          kind: AgentMemoryKind.Fact,
-          title: params.title,
-          content: params.content,
-          sourceUrl: params.sourceUrl,
-        },
-        signal
-      );
+    return {
+      text: `Saved memory #${saved.id}: ${saved.title}. Later sessions can find it with \`search_memory\`.`,
+      details: {
+        id: saved.id,
+        kind: saved.kind,
+        title: saved.title,
+        sourceUrl: saved.sourceUrl,
+      },
+    };
+  },
+});
 
-      return {
-        text: `Saved memory #${saved.id}: ${saved.title}. Later sessions can find it with \`search_memory\`.`,
-        details: {
-          id: saved.id,
-          kind: saved.kind,
-          title: saved.title,
-          sourceUrl: saved.sourceUrl,
-        },
-      };
-    }
-);
-
-export const proposeLessonSpec = {
+export const proposeLessonTool = defineAgentTool({
   name: ToolName.ProposeLesson,
+  label: "Propose lesson",
+  tier: WritingToolTier.Draft,
   description:
     "Propose a standing lesson for the operator to review: a preference about structure, " +
     "tone, length, sourcing or what to avoid that they stated, corrected you on, declined a " +
@@ -130,36 +130,34 @@ export const proposeLessonSpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const saved = await ports.memory.save(
+      {
+        kind: AgentMemoryKind.Lesson,
+        title: params.title,
+        content: params.content,
+        supersedesId: params.supersedes,
+      },
+      signal
+    );
 
-export const proposeLessonTool = defineTool(
-  proposeLessonSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const saved = await context.memory.save(
-        {
-          kind: AgentMemoryKind.Lesson,
-          title: params.title,
-          content: params.content,
-          supersedesId: params.supersedes,
-        },
-        signal
-      );
+    return {
+      text: `Proposed lesson #${saved.id}: ${saved.title}. It applies once the operator approves it in the dashboard; tell them it is waiting for review.`,
+      details: {
+        id: saved.id,
+        kind: saved.kind,
+        title: saved.title,
+        supersedes: params.supersedes ?? null,
+      },
+    };
+  },
+});
 
-      return {
-        text: `Proposed lesson #${saved.id}: ${saved.title}. It applies once the operator approves it in the dashboard; tell them it is waiting for review.`,
-        details: {
-          id: saved.id,
-          kind: saved.kind,
-          title: saved.title,
-          supersedes: params.supersedes ?? null,
-        },
-      };
-    }
-);
-
-export const searchMemorySpec = {
+export const searchMemoryTool = defineAgentTool({
   name: ToolName.SearchMemory,
+  label: "Search memory",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Search what earlier sessions verified and read: saved facts and the full text of pages " +
     "fetched before. Distinct from `search_posts`, which searches the blog itself. Each hit " +
@@ -179,34 +177,29 @@ export const searchMemorySpec = {
       })
       .optional(),
   }),
-} satisfies ToolSpec;
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const { hits, answerable } = await ports.memory.search(
+      { query: params.query, limit: params.limit ?? DEFAULT_SEARCH_LIMIT },
+      signal
+    );
 
-export const searchMemoryTool = defineTool(
-  searchMemorySpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const { hits, answerable } = await context.memory.search(
-        { query: params.query, limit: params.limit ?? DEFAULT_SEARCH_LIMIT },
-        signal
-      );
-
-      if (hits.length === 0) {
-        return {
-          text: `No memory matches "${params.query}". Nothing from earlier sessions covers this; research it with \`web_search\` and \`fetch_url\`.`,
-          details: { query: params.query, hits: [], answerable },
-        };
-      }
-
-      const note =
-        answerable !== null && answerable < RERANK_ANSWERABLE_FLOOR
-          ? `Earlier sessions probably never covered this (answerable ${answerable.toFixed(2)}); research it with \`web_search\` and \`fetch_url\` rather than stretching a hit.\n\n`
-          : "";
+    if (hits.length === 0) {
       return {
-        text: `${note}${hits.length} memory hit(s) for "${params.query}":\n\n${hits.map(formatHit).join("\n\n")}`,
-        details: { query: params.query, hits, answerable },
+        text: `No memory matches "${params.query}". Nothing from earlier sessions covers this; research it with \`web_search\` and \`fetch_url\`.`,
+        details: { query: params.query, hits: [], answerable },
       };
     }
-);
+
+    const note =
+      answerable !== null && answerable < RERANK_ANSWERABLE_FLOOR
+        ? `Earlier sessions probably never covered this (answerable ${answerable.toFixed(2)}); research it with \`web_search\` and \`fetch_url\` rather than stretching a hit.\n\n`
+        : "";
+    return {
+      text: `${note}${hits.length} memory hit(s) for "${params.query}":\n\n${hits.map(formatHit).join("\n\n")}`,
+      details: { query: params.query, hits, answerable },
+    };
+  },
+});
 
 const formatHit = (hit: MemoryHit, index: number): string => {
   const heading = `${index + 1}. [${hit.kind}] **${hit.title}** (#${hit.id})`;
@@ -231,8 +224,11 @@ const freshnessNote = (memory: MemoryFreshness): string | null => {
     : null;
 };
 
-export const getMemorySpec = {
+export const getMemoryTool = defineAgentTool({
   name: ToolName.GetMemory,
+  label: "Read memory",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Read one memory by the id a `search_memory` hit carries. A long page degrades to its " +
     "matched sections and then to an outline; pass the hit's `headingPath` as `focusHeadings` " +
@@ -247,44 +243,39 @@ export const getMemorySpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const getMemoryTool = defineTool(
-  getMemorySpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const memory = await context.memory.get(params.id, signal);
-      if (!memory) {
-        throw new Error(
-          `No memory #${params.id}. Use an id returned by search_memory.`
-        );
-      }
-
-      const { content, ...meta } = memory;
-      const { documents, totalTokens } = await buildDocumentContext(
-        [
-          {
-            slug: String(memory.id),
-            locale: "",
-            title: memory.title,
-            content,
-            matchedHeadingPaths: params.focusHeadings,
-            format: MarkdownFormat.Markdown,
-          },
-        ],
-        { budget: MEMORY_BODY_TOKEN_BUDGET }
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const memory = await ports.memory.get(params.id, signal);
+    if (!memory) {
+      throw new Error(
+        `No memory #${params.id}. Use an id returned by search_memory.`
       );
-      const document = documents[0];
-      const body = document?.text ?? content;
-      const detail = document?.detail ?? ContextDetail.Full;
-
-      const freshness = freshnessNote(memory);
-      return {
-        text:
-          `# [${memory.kind}] ${memory.title}\n${memory.sourceUrl ? `<${memory.sourceUrl}>\n` : ""}` +
-          `${freshness ? `${freshness}\n` : ""}` +
-          `(${detail}, ${totalTokens} tokens)\n\n${body}\n\n${jsonBlock(meta)}`,
-        details: { ...meta, detail, contentTokens: totalTokens },
-      };
     }
-);
+
+    const { content, ...meta } = memory;
+    const { documents, totalTokens } = await buildDocumentContext(
+      [
+        {
+          slug: String(memory.id),
+          locale: "",
+          title: memory.title,
+          content,
+          matchedHeadingPaths: params.focusHeadings,
+          format: MarkdownFormat.Markdown,
+        },
+      ],
+      { budget: MEMORY_BODY_TOKEN_BUDGET }
+    );
+    const document = documents[0];
+    const body = document?.text ?? content;
+    const detail = document?.detail ?? ContextDetail.Full;
+
+    const freshness = freshnessNote(memory);
+    return {
+      text:
+        `# [${memory.kind}] ${memory.title}\n${memory.sourceUrl ? `<${memory.sourceUrl}>\n` : ""}` +
+        `${freshness ? `${freshness}\n` : ""}` +
+        `(${detail}, ${totalTokens} tokens)\n\n${body}\n\n${jsonBlock(meta)}`,
+      details: { ...meta, detail, contentTokens: totalTokens },
+    };
+  },
+});

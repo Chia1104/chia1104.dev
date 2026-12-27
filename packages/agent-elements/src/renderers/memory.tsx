@@ -6,7 +6,7 @@ import * as z from "zod";
 import { ToolName } from "@chia/agent-writing/tools/registry";
 import { hostnameOf } from "@chia/utils/url";
 
-import { DefaultToolBody } from "../tool-call.tsx";
+import { DefaultToolBody, NoResults } from "../tool-call.tsx";
 import type { ToolRenderer, ToolRenderers } from "../tool-call.tsx";
 
 /** Only web URLs reach an `href`; a model-chosen `javascript:` or `file:` never does. */
@@ -72,7 +72,7 @@ const SearchMemory: ToolRenderer = ({ tool }) => {
   const parsed = searchDetails.safeParse(tool.details);
   if (!parsed.success) return <DefaultToolBody tool={tool} />;
   if (parsed.data.hits.length === 0) {
-    return <p className="text-muted text-xs">{tool.summary}</p>;
+    return <NoResults />;
   }
   return (
     <ul className="flex flex-col gap-2.5">

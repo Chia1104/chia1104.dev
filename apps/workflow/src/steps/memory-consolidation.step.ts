@@ -49,7 +49,7 @@ export interface MemoryConsolidationResult {
 
 /**
  * Writes what the operator taught since the last run as `pending` lessons, and counts repeats
- * of lessons still awaiting review. Reads the transcript after the session's watermark and
+ * of lessons still awaiting review. Reads the conversation after the session's watermark and
  * the operator's draft edits since it, so every run costs one bounded model call and a
  * correction is read once. Only operator messages, assistant prose and the operator's own
  * edits reach the model.
@@ -79,24 +79,25 @@ export const consolidateSessionMemoryStep = async (request: {
 
   const [
     { completeText },
-    { PgSessionRepo },
+    { readConversation },
+    { createWritingAgent },
     {
-      branchSince,
       buildLessonExtractionPrompt,
       collectOperatorEdits,
       collectOperatorExchange,
+      eventsSince,
       parseLessonProposals,
-      wholeBranch,
     },
   ] = await Promise.all([
     import("@chia/agent-runtime/complete"),
-    import("@chia/agent-runtime/session/pg-repo"),
+    import("@chia/agent-host/conversations"),
+    import("@chia/agent-writing/agent"),
     import("@chia/agent-writing/memory/lessons"),
   ]);
 
   /**
    * `writing.lessons` task: house cheap model, never the session's (may be BYOK).
-   * Resolved before the transcript so an unavailable model costs nothing.
+   * Resolved before the conversation is read, so an unavailable model costs nothing.
    */
   let task: Awaited<ReturnType<typeof resolveAgentTask>>;
   try {
@@ -118,11 +119,10 @@ export const consolidateSessionMemoryStep = async (request: {
     getWritingAgentSession(db, request.sessionId),
   ]);
 
-  const session = new PgSessionRepo(db, WRITING_AGENT_KIND).open(row);
-  const entries = await session.getEntries();
-  const leafId = row.leafEntryId;
+  const items = await readConversation(createWritingAgent(), row);
+  const cursor = items.at(-1)?.cursor ?? null;
   const exchange = collectOperatorExchange(
-    branchSince(wholeBranch(entries, leafId), mark?.consolidatedLeafId ?? null)
+    eventsSince(items, mark?.consolidatedCursor ?? null)
   );
 
   const edits = [];
@@ -151,10 +151,10 @@ export const consolidateSessionMemoryStep = async (request: {
   const claim = () =>
     advanceWritingSessionConsolidation(db, request.sessionId, {
       from: {
-        consolidatedLeafId: mark?.consolidatedLeafId ?? null,
+        consolidatedCursor: mark?.consolidatedCursor ?? null,
         consolidatedAt: mark?.consolidatedAt ?? null,
       },
-      to: { consolidatedLeafId: leafId, consolidatedAt: startedAt },
+      to: { consolidatedCursor: cursor, consolidatedAt: startedAt },
     });
 
   const prompt = buildLessonExtractionPrompt({

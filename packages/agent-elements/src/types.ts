@@ -1,7 +1,7 @@
 import type { RouterContractClient } from "@orpc/contract";
 
-import type { AgentWireEvent } from "@chia/agent-runtime/wire/schema";
 import type {
+  AgentEventBatch as ContractAgentEventBatch,
   AgentSessionDetail as ContractAgentSessionDetail,
   AgentSessionSummary as ContractAgentSessionSummary,
   AgentUsageStanding as ContractAgentUsageStanding,
@@ -25,10 +25,19 @@ export interface AgentSessionClient {
     get: (
       input: Parameters<SessionProcedures["get"]>[0]
     ) => Promise<AgentSessionDetail>;
-    chat: (
-      input: Parameters<SessionProcedures["chat"]>[0],
+    submit: (
+      input: Parameters<SessionProcedures["submit"]>[0]
+    ) => Promise<Awaited<ReturnType<SessionProcedures["submit"]>>>;
+    continue: (
+      input: Parameters<SessionProcedures["continue"]>[0]
+    ) => Promise<Awaited<ReturnType<SessionProcedures["continue"]>>>;
+    events: (
+      input: Parameters<SessionProcedures["events"]>[0],
       options?: { signal?: AbortSignal }
-    ) => Promise<AsyncIterable<AgentWireEvent>>;
+    ) => Promise<AsyncIterable<AgentEventBatch>>;
+    approve: (
+      input: Parameters<SessionProcedures["approve"]>[0]
+    ) => Promise<Awaited<ReturnType<SessionProcedures["approve"]>>>;
     abort: (
       input: Parameters<SessionProcedures["abort"]>[0]
     ) => Promise<Awaited<ReturnType<SessionProcedures["abort"]>>>;
@@ -37,9 +46,9 @@ export interface AgentSessionClient {
     ) => Promise<AgentSessionDetail>;
     compact: (
       input: Parameters<SessionProcedures["compact"]>[0]
-    ) => Promise<AgentSessionDetail>;
-    navigate: (
-      input: Parameters<SessionProcedures["navigate"]>[0]
+    ) => Promise<Awaited<ReturnType<SessionProcedures["compact"]>>>;
+    rewind: (
+      input: Parameters<SessionProcedures["rewind"]>[0]
     ) => Promise<AgentSessionDetail>;
     fork: (
       input: Parameters<SessionProcedures["fork"]>[0]
@@ -60,6 +69,7 @@ export interface AgentSessionClient {
   };
 }
 
+export type AgentEventBatch = ContractAgentEventBatch;
 export type AgentSessionDetail = ContractAgentSessionDetail;
 export type AgentSessionSummary = ContractAgentSessionSummary;
 export type AgentUsageStanding = ContractAgentUsageStanding;

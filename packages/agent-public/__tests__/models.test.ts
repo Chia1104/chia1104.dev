@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   accessOf,
   AgentProvider,
-  createAgentModels,
   HOUSE_ACCESS,
   NO_ACCESS,
   UnknownAgentModelError,
@@ -15,7 +14,6 @@ import {
   listPublicModels,
   PUBLIC_SESSION_DEFAULTS,
   publicModelPolicy,
-  resolvePublicModel,
 } from "../src/models.ts";
 
 /**
@@ -67,44 +65,6 @@ describe("publicModelPolicy", () => {
     expect(
       isPublic({ providerId: "openrouter", modelId: "gpt-5-mini" }, NO_ACCESS)
     ).toBe(false);
-  });
-});
-
-describe("resolvePublicModel", () => {
-  it("resolves the session default without any caller-supplied key", () => {
-    expect(resolvePublicModel(HOUSE).id).toBe(HOUSE.modelId);
-  });
-
-  it("refuses any other gateway model to a visitor without a gateway key", () => {
-    expect(() => resolvePublicModel(GATEWAY_SONNET)).toThrow(
-      UnknownAgentModelError
-    );
-  });
-
-  it("runs an expensive gateway model on the visitor's own gateway key", () => {
-    const credentials = { gateway: "vck" };
-    const model = resolvePublicModel(
-      GATEWAY_SONNET,
-      createAgentModels(credentials),
-      accessOf(credentials)
-    );
-
-    expect(model.provider).toBe(AgentProvider.Gateway);
-    expect(model.id).toBe(GATEWAY_SONNET.modelId);
-  });
-
-  it("resolves a native model only on a collection that carries its key", () => {
-    expect(() => resolvePublicModel(NATIVE_SONNET)).toThrow(
-      UnknownAgentModelError
-    );
-    const credentials = { anthropic: "sk-test" };
-    expect(
-      resolvePublicModel(
-        NATIVE_SONNET,
-        createAgentModels(credentials),
-        accessOf(credentials)
-      ).provider
-    ).toBe(AgentProvider.Anthropic);
   });
 });
 

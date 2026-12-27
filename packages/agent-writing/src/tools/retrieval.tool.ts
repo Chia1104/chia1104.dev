@@ -1,15 +1,17 @@
+import type { ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
 import { WebSearchRecency } from "@chia/agent-content/types";
 import type { FetchedPage, WebSearchResult } from "@chia/agent-content/types";
-import { defineTool, truncate } from "@chia/agent-runtime/tools";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
+import { defineAgentTool, truncate } from "@chia/agent-runtime/tools";
 import { MarkdownFormat, splitByHeadings } from "@chia/ai/embeddings/markdown";
 import { AgentMemoryKind } from "@chia/db/schema";
 import { reportError } from "@chia/observability/report";
 import { hostnameOf } from "@chia/utils/url";
 
 import { closeOpenFence } from "../markdown/fences.ts";
+import type { MemoryPort } from "../ports.ts";
+import { WritingToolTier } from "../types.ts";
 import type { WritingToolContext } from "../types.ts";
 
 import { ToolName } from "./registry.ts";
@@ -51,8 +53,11 @@ const normalizeSearchDomain = (input: string): string => {
   return domain;
 };
 
-export const webSearchSpec = {
+export const webSearchTool = defineAgentTool({
   name: ToolName.WebSearch,
+  label: "Search web",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Search the web and return result titles, URLs and snippets. Use it to discover a primary " +
     "source (official docs, release notes, the repository) before reading it with `fetch_url`; " +
@@ -89,50 +94,48 @@ export const webSearchSpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const includeDomains = params.includeDomains?.map(normalizeSearchDomain);
+    const results = await ports.web.search(
+      {
+        query: params.query,
+        limit: params.limit ?? DEFAULT_SEARCH_RESULTS,
+        recency: params.recency,
+        includeDomains,
+      },
+      signal
+    );
 
-export const webSearchTool = defineTool(
-  webSearchSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const includeDomains = params.includeDomains?.map(normalizeSearchDomain);
-      const results = await context.web.search(
-        {
-          query: params.query,
-          limit: params.limit ?? DEFAULT_SEARCH_RESULTS,
-          recency: params.recency,
-          includeDomains,
-        },
-        signal
-      );
-
-      return {
-        text:
-          results.length === 0
-            ? `No results for "${params.query}"${
-                includeDomains ? ` within ${includeDomains.join(", ")}` : ""
-              }. If you know the official URL, call \`fetch_url\` directly. Otherwise retry once with a broader query${
-                includeDomains ? " without the domain restriction" : ""
-              }; do not repeat the same search.`
-            : `${results.length} result(s) for "${params.query}":\n\n${results.map(formatResult).join("\n\n")}`,
-        details: {
-          query: params.query,
-          count: results.length,
-          results,
-          includeDomains,
-          recency: params.recency,
-        },
-      };
-    }
-);
+    return {
+      text:
+        results.length === 0
+          ? `No results for "${params.query}"${
+              includeDomains ? ` within ${includeDomains.join(", ")}` : ""
+            }. If you know the official URL, call \`fetch_url\` directly. Otherwise retry once with a broader query${
+              includeDomains ? " without the domain restriction" : ""
+            }; do not repeat the same search.`
+          : `${results.length} result(s) for "${params.query}":\n\n${results.map(formatResult).join("\n\n")}`,
+      details: {
+        query: params.query,
+        count: results.length,
+        results,
+        includeDomains,
+        recency: params.recency,
+      },
+    };
+  },
+});
 
 const formatResult = (result: WebSearchResult, index: number): string => {
   const heading = `${index + 1}. **${result.title ?? result.url}**\n   <${result.url}>`;
   return result.description ? `${heading}\n   ${result.description}` : heading;
 };
 
-export const fetchUrlSpec = {
+export const fetchUrlTool = defineAgentTool({
   name: ToolName.FetchUrl,
+  label: "Fetch page",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "Fetch a public web page (or PDF) and return its main content as markdown. Use it to " +
     "check a fact or read a reference the operator linked. A long page is cut; the result then " +
@@ -141,43 +144,38 @@ export const fetchUrlSpec = {
   parameters: z.object({
     url: z.url().describe("Absolute http(s) URL."),
   }),
-} satisfies ToolSpec;
-
-export const fetchUrlTool = defineTool(
-  fetchUrlSpec,
-  (context: WritingToolContext) =>
-    async (params, { signal }) => {
-      const parsed = URL.parse(params.url);
-      if (!parsed) {
-        throw new Error(`"${params.url}" is not a valid absolute URL.`);
-      }
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        throw new Error("Only http and https URLs can be fetched.");
-      }
-
-      const page = await context.web.fetchPage(parsed.toString(), signal);
-      const body = truncate(page.text, MAX_PAGE_CHARS);
-
-      const source = await recordSource(context, page, signal);
-      const unread =
-        body.truncated && source
-          ? await unreadHeadings(source.text, MAX_PAGE_CHARS)
-          : [];
-
-      return {
-        text: `# ${page.title ?? parsed.hostname}\n<${page.url}>\n\n${body.text}${
-          body.truncated && source ? continuationNote(source.id, unread) : ""
-        }`,
-        details: {
-          url: page.url,
-          title: page.title,
-          truncated: body.truncated,
-          memoryId: source?.id,
-          unreadHeadings: unread,
-        },
-      };
+  async execute(params, { ports, signal }: ToolContext<WritingToolContext>) {
+    const parsed = URL.parse(params.url);
+    if (!parsed) {
+      throw new Error(`"${params.url}" is not a valid absolute URL.`);
     }
-);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("Only http and https URLs can be fetched.");
+    }
+
+    const page = await ports.web.fetchPage(parsed.toString(), signal);
+    const body = truncate(page.text, MAX_PAGE_CHARS);
+
+    const source = await recordSource(ports.memory, page, signal);
+    const unread =
+      body.truncated && source
+        ? await unreadHeadings(source.text, MAX_PAGE_CHARS)
+        : [];
+
+    return {
+      text: `# ${page.title ?? parsed.hostname}\n<${page.url}>\n\n${body.text}${
+        body.truncated && source ? continuationNote(source.id, unread) : ""
+      }`,
+      details: {
+        url: page.url,
+        title: page.title,
+        truncated: body.truncated,
+        memoryId: source?.id,
+        unreadHeadings: unread,
+      },
+    };
+  },
+});
 
 /**
  * Heading paths of the sections at and past `shownChars`, as `get_memory`'s `focusHeadings`
@@ -210,7 +208,7 @@ const continuationNote = (memoryId: number, unread: string[]): string =>
  * recalls by section, and an excerpt only ever bought the first paragraph.
  */
 const recordSource = async (
-  context: WritingToolContext,
+  memory: MemoryPort,
   page: FetchedPage,
   signal: AbortSignal | undefined
 ): Promise<{ id: number; text: string } | null> => {
@@ -221,7 +219,7 @@ const recordSource = async (
       : trimmed;
   if (text.length === 0) return null;
   try {
-    const saved = await context.memory.save(
+    const saved = await memory.save(
       {
         kind: AgentMemoryKind.Source,
         title: page.title?.trim() || hostnameOf(page.url),

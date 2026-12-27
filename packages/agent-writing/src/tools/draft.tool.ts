@@ -1,8 +1,8 @@
+import type { ToolContext } from "@chia1104/motoko-core";
 import { sumBy } from "es-toolkit";
 import * as z from "zod";
 
-import { defineTool, jsonBlock } from "@chia/agent-runtime/tools";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
+import { defineAgentTool, jsonBlock } from "@chia/agent-runtime/tools";
 import { extractSections } from "@chia/ai/embeddings/markdown";
 import type { MarkdownSectionSpan } from "@chia/ai/embeddings/markdown";
 import { FeedType, Locale } from "@chia/db/types";
@@ -15,6 +15,7 @@ import {
   localesOf,
   noBodyMessage,
 } from "../draft/operations.ts";
+import { WritingToolTier } from "../types.ts";
 import type {
   DraftFeedMeta,
   DraftTranslation,
@@ -53,18 +54,17 @@ const feedMetaOf = (draft: FeedDraft): DraftFeedMeta => ({
   mainImage: draft.mainImage,
 });
 
-export const listDraftsSpec = {
+export const listDraftsTool = defineAgentTool({
   name: ToolName.ListDrafts,
+  label: "List drafts",
+  tier: WritingToolTier.Read,
+  replay: "safe",
   description:
     "List the open drafts: new posts not yet committed, and posts edited since their last " +
     "commit. Each row carries the `draftId` the other draft tools take.",
   parameters: z.object({}),
-} satisfies ToolSpec;
-
-export const listDraftsTool = defineTool(
-  listDraftsSpec,
-  (context: WritingToolContext) => async () => {
-    const drafts = await context.draft.list();
+  async execute(_params, { ports }: ToolContext<WritingToolContext>) {
+    const drafts = await ports.draft.list();
     if (drafts.length === 0) {
       return {
         text: "No open drafts. `new_draft` starts one for a new post; `open_draft` opens an existing post's by feedId.",
@@ -75,8 +75,8 @@ export const listDraftsTool = defineTool(
       text: `Open drafts:\n\n${jsonBlock(drafts)}`,
       details: { drafts },
     };
-  }
-);
+  },
+});
 
 const openedResult = (draft: FeedDraft) => {
   const locales = Object.keys(draft.translations);
@@ -99,25 +99,25 @@ const openedResult = (draft: FeedDraft) => {
  * and one that may omit it guesses. A new post has nothing to identify it, so its tool takes
  * nothing.
  */
-export const newDraftSpec = {
+export const newDraftTool = defineAgentTool({
   name: ToolName.NewDraft,
+  label: "Start new draft",
+  tier: WritingToolTier.Draft,
   description:
     "Start an empty draft for a new post that does not exist yet. Takes no arguments: a new " +
     "post has no id. Check `list_drafts` first so an existing empty draft is reused, and use " +
     "`open_draft` for a post that already exists.",
   parameters: z.object({}),
   executionMode: "sequential",
-} satisfies ToolSpec;
+  async execute(_params, { ports }: ToolContext<WritingToolContext>) {
+    return openedResult(await ports.draft.open({}));
+  },
+});
 
-export const newDraftTool = defineTool(
-  newDraftSpec,
-  (context: WritingToolContext) => async () => {
-    return openedResult(await context.draft.open({}));
-  }
-);
-
-export const openDraftSpec = {
+export const openDraftTool = defineAgentTool({
   name: ToolName.OpenDraft,
+  label: "Open draft",
+  tier: WritingToolTier.Draft,
   description:
     "Open an existing post's working draft, creating it from the post when there is none. A " +
     "post has one draft, shared with the operator. For a post that does not exist yet use " +
@@ -132,14 +132,10 @@ export const openDraftSpec = {
       ),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const openDraftTool = defineTool(
-  openDraftSpec,
-  (context: WritingToolContext) => async (params) => {
-    return openedResult(await context.draft.open({ feedId: params.feedId }));
-  }
-);
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
+    return openedResult(await ports.draft.open({ feedId: params.feedId }));
+  },
+});
 
 /** `"Setup > Install"`, as the outline lists it and `replace_section` takes it. */
 const HeadingSchema = z
@@ -192,8 +188,11 @@ const MATCH_NOTE = {
   punctuation: " (matched reading curly quotes, dashes or spaces as ASCII)",
 } satisfies Record<MatchMode, string>;
 
-export const readDraftSpec = {
+export const readDraftTool = defineAgentTool({
   name: ToolName.ReadDraft,
+  label: "Read draft",
+  tier: WritingToolTier.Draft,
+  replay: "safe",
   description:
     "Read a draft: feed-level metadata plus, for one locale, its metadata, the outline of its " +
     "headings and its MDX body with line numbers. All of `heading`, `fromLine` and `toLine` " +
@@ -218,12 +217,8 @@ export const readDraftSpec = {
     ).optional(),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const readDraftTool = defineTool(
-  readDraftSpec,
-  (context: WritingToolContext) => async (params) => {
-    const draft = await context.draft.get(params.draftId);
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
+    const draft = await ports.draft.get(params.draftId);
     const locales = Object.keys(draft.translations);
     const feedMeta = feedMetaOf(draft);
 
@@ -318,8 +313,8 @@ export const readDraftTool = defineTool(
         }`,
       details: { ...details, lineCount: bodyLines.length },
     };
-  }
-);
+  },
+});
 
 /**
  * An optional parameter is offered to the model as nullable, and its `null` means "leave it", so
@@ -367,8 +362,10 @@ const TranslationsWriteSchema = z
     "Per-locale fields keyed by locale. Omitted or `null` fields are left alone."
   );
 
-export const writeDraftSpec = {
+export const writeDraftTool = defineAgentTool({
   name: ToolName.WriteDraft,
+  label: "Write draft",
+  tier: WritingToolTier.Draft,
   description:
     "Write a draft: feed-level fields and any number of locales, each with metadata and/or the " +
     "whole MDX body, as one revision. Use it to create a post in one call (both locales, all " +
@@ -408,11 +405,7 @@ export const writeDraftSpec = {
     translations: TranslationsWriteSchema.optional(),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const writeDraftTool = defineTool(
-  writeDraftSpec,
-  (context: WritingToolContext) => async (params) => {
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
     const { draftId, translations, ...feedMeta } = params;
 
     const meta: DraftFeedMeta = {
@@ -472,7 +465,7 @@ export const writeDraftTool = defineTool(
       );
     }
 
-    const draft = await context.draft.write(draftId, {
+    const draft = await ports.draft.write(draftId, {
       meta,
       translations: writes,
     });
@@ -504,11 +497,13 @@ export const writeDraftTool = defineTool(
         jsonBlock(readback),
       details: { ...readback, warnings },
     };
-  }
-);
+  },
+});
 
-export const editDraftContentSpec = {
+export const editDraftContentTool = defineAgentTool({
   name: ToolName.EditDraftContent,
+  label: "Edit draft body",
+  tier: WritingToolTier.Draft,
   description:
     "Replace exact strings in a locale's MDX body. Edits apply in order as one revision; each " +
     "`oldString` must match the draft byte for byte, including indentation. A target that " +
@@ -542,15 +537,11 @@ export const editDraftContentSpec = {
       .describe("Applied in this order."),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const editDraftContentTool = defineTool(
-  editDraftContentSpec,
-  (context: WritingToolContext) => async (params) => {
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
     const { draftId, locale } = params;
     // Matched under the draft lock against whatever body is current, so an operator save in
     // between is edited rather than overwritten.
-    const { draft, edits } = await context.draft.editContent(
+    const { draft, edits } = await ports.draft.editContent(
       draftId,
       locale,
       params.edits
@@ -586,13 +577,15 @@ export const editDraftContentTool = defineTool(
         })),
       },
     };
-  }
-);
+  },
+});
 
 const ATX_HEADING = /^ {0,3}#{1,6}[ \t]/;
 
-export const replaceSectionSpec = {
+export const replaceSectionTool = defineAgentTool({
   name: ToolName.ReplaceSection,
+  label: "Replace draft section",
+  tier: WritingToolTier.Draft,
   description:
     "Replace one section of a locale's MDX body: the heading line through the last line before " +
     "the next heading of the same or a shallower level, subsections included. `heading` is a " +
@@ -611,11 +604,7 @@ export const replaceSectionSpec = {
       ),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const replaceSectionTool = defineTool(
-  replaceSectionSpec,
-  (context: WritingToolContext) => async (params) => {
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
     const { draftId, locale, heading, content } = params;
     const deleted = content.trim().length === 0;
     if (!deleted && !ATX_HEADING.test(content.trimStart())) {
@@ -624,8 +613,7 @@ export const replaceSectionTool = defineTool(
       );
     }
 
-    const body = (await context.draft.get(draftId)).translations[locale]
-      ?.content;
+    const body = (await ports.draft.get(draftId)).translations[locale]?.content;
     if (body === undefined || body === null) {
       throw new Error(noBodyMessage(locale));
     }
@@ -647,7 +635,7 @@ export const replaceSectionTool = defineTool(
 
     // Matched under the draft lock; an operator edit to the section in between misses and the
     // error says to read again.
-    const { draft, edits } = await context.draft.editContent(draftId, locale, [
+    const { draft, edits } = await ports.draft.editContent(draftId, locale, [
       { oldString, newString: deleted ? "" : content },
     ]);
     const landed = edits[0];
@@ -676,5 +664,5 @@ export const replaceSectionTool = defineTool(
         ],
       },
     };
-  }
-);
+  },
+});

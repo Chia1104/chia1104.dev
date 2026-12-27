@@ -5,10 +5,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./agent-hooks": {
-      "types": "./src/agent.hooks.ts",
-      "default": "./src/agent.hooks.ts"
-    },
     "./agent-schema": {
       "types": "./src/agent.schema.ts",
       "default": "./src/agent.schema.ts"
@@ -30,11 +26,9 @@
     "test": "vitest --run"
   },
   "dependencies": {
-    "@chia/agent-runtime": "workspace:*",
     "@chia/ai": "workspace:*",
     "@chia/service-kit": "workspace:*",
     "es-toolkit": "catalog:",
-    "workflow": "catalog:workflow",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -4,11 +4,8 @@ import {
   agentKindConfigs,
   agentMemories,
   agentQuotaConfigs,
-  agentRuns,
   agentTaskConfigs,
-  agentSessionEntries,
   agentSessions,
-  agentToolApprovals,
   agentUsageLedger,
   writingAgentSessionDrafts,
   writingAgentSessions,
@@ -53,11 +50,8 @@ const schema = {
   feedsToTags,
   feedReports,
   agentSessions,
-  agentRuns,
-  agentSessionEntries,
   writingAgentSessions,
   writingAgentSessionDrafts,
-  agentToolApprovals,
   agentMemories,
   agentKindConfigs,
   agentTaskConfigs,
@@ -182,21 +176,9 @@ export const relations = defineRelations(schema, (r) => ({
   },
   agentSessions: {
     user: r.one.user({ from: r.agentSessions.userId, to: r.user.id }),
-    runs: r.many.agentRuns({
-      from: r.agentSessions.id,
-      to: r.agentRuns.sessionId,
-    }),
-    entries: r.many.agentSessionEntries({
-      from: r.agentSessions.id,
-      to: r.agentSessionEntries.sessionId,
-    }),
     writingState: r.one.writingAgentSessions({
       from: r.agentSessions.id,
       to: r.writingAgentSessions.sessionId,
-    }),
-    toolApprovals: r.many.agentToolApprovals({
-      from: r.agentSessions.id,
-      to: r.agentToolApprovals.sessionId,
     }),
     memories: r.many.agentMemories({
       from: r.agentSessions.id,
@@ -211,18 +193,6 @@ export const relations = defineRelations(schema, (r) => ({
     user: r.one.user({ from: r.agentUsageLedger.userId, to: r.user.id }),
     session: r.one.agentSessions({
       from: r.agentUsageLedger.sessionId,
-      to: r.agentSessions.id,
-    }),
-  },
-  agentRuns: {
-    session: r.one.agentSessions({
-      from: r.agentRuns.sessionId,
-      to: r.agentSessions.id,
-    }),
-  },
-  agentSessionEntries: {
-    session: r.one.agentSessions({
-      from: r.agentSessionEntries.sessionId,
       to: r.agentSessions.id,
     }),
   },
@@ -244,20 +214,6 @@ export const relations = defineRelations(schema, (r) => ({
     draft: r.one.feedDrafts({
       from: r.writingAgentSessionDrafts.draftId,
       to: r.feedDrafts.id,
-    }),
-  },
-  agentToolApprovals: {
-    session: r.one.agentSessions({
-      from: r.agentToolApprovals.sessionId,
-      to: r.agentSessions.id,
-    }),
-    decidedByUser: r.one.user({
-      from: r.agentToolApprovals.decidedBy,
-      to: r.user.id,
-    }),
-    relayRun: r.one.agentRuns({
-      from: r.agentToolApprovals.relayRunId,
-      to: r.agentRuns.id,
     }),
   },
   agentMemories: {
@@ -282,11 +238,8 @@ export const feedDraftRevisionsRelations = relations.feedDraftRevisions;
 export const feedsToTagsRelations = relations.feedsToTags;
 export const profileEntriesRelations = relations.profileEntries;
 export const agentSessionsRelations = relations.agentSessions;
-export const agentRunsRelations = relations.agentRuns;
-export const agentSessionEntriesRelations = relations.agentSessionEntries;
 export const writingAgentSessionsRelations = relations.writingAgentSessions;
 export const writingAgentSessionDraftsRelations =
   relations.writingAgentSessionDrafts;
-export const agentToolApprovalsRelations = relations.agentToolApprovals;
 export const agentMemoriesRelations = relations.agentMemories;
 export const agentUsageLedgerRelations = relations.agentUsageLedger;

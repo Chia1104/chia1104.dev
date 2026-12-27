@@ -1,6 +1,5 @@
 import { createPublicAgentExecutor } from "@chia/agent-host/public";
 import { resolveGuardProvider } from "@chia/ai/guard/provider";
-import { isSignedInUser } from "@chia/db/repos/users";
 import {
   ContentVisibility,
   createContentReadPort,
@@ -34,5 +33,4 @@ export const publicAgentKind = createPublicAgentExecutor({
         await workflowControl.startReportTriage(report.id);
       },
     }),
-  isSignedIn: ({ db, userId }) => isSignedInUser(db, { id: userId }),
 });

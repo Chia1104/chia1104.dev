@@ -10,8 +10,6 @@ import type {
 export interface InsertAgentUsageDTO {
   userId: string;
   sessionId?: string | null;
-  runId?: string | null;
-  entryId?: string | null;
   kind: string;
   source: AgentUsageSource;
   providerId: string;
@@ -31,8 +29,6 @@ export const insertAgentUsage = async (db: DB, input: InsertAgentUsageDTO) => {
     .values({
       userId: input.userId,
       sessionId: input.sessionId ?? null,
-      runId: input.runId ?? null,
-      entryId: input.entryId ?? null,
       kind: input.kind,
       source: input.source,
       providerId: input.providerId,

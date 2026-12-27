@@ -1,15 +1,14 @@
 # `@chia/agent-runtime`
 
-Kind-independent Pi session, turn, tool, compaction and wire-event runtime.
+What every agent kind and host shares around Motoko, which runs the agents.
 
 ## Boundaries
 
-- Pi is the execution engine; the stable client boundary is `AgentWireEvent`, not an engine-neutral adapter.
-- Kinds declare tools with `defineTool` (zod) and prompt text with `prompts`; Pi's types stay inside this package, and `src/pi/` binds them.
-- This package owns the durable transcript tree, context projection, approval gate, turn budget and wire event folding.
+- Motoko owns the conversation, the tool loop, approvals, compaction and the events. Extend it upstream rather than beside it: a second transcript, approval table or event schema here is a mistake.
+- Kinds declare tools with `defineAgentTool`, which logs and traces each call and stores its details as JSON. Its `check` refuses a call before the operator is asked about it.
+- An optional tool parameter is plain zod `.optional()`: Motoko offers the model `null` for it and drops that `null` before parsing. `.nullable()` keeps its `null`, for a field where `null` means something.
+- `agentSubmission` is the only way a message enters a session, and `presentEvent` the only way an event leaves the service. What the model read and what an error said stay between them.
+- Browser and SSR bundles may import `attachment` and `types`; everything else is server-only.
+- Model requests, tool calls and driver steps are traced with GenAI span names (`chat`, `execute_tool`, `invoke_agent`). Requests are traced only on `Models` from `createAgentModels`. Spans carry identifiers, models, usage and outcome, never prompts, outputs or tool arguments.
 - Keep prompts, domain tools and kind policies out of the runtime.
-- An optional tool parameter is plain zod `.optional()`: the Pi binding offers the model `null` for it and drops that `null` before parsing. `.nullable()` keeps its `null`, for a field where `null` means something.
-- `turn`, `compaction`, `maintenance`, `title`, `complete`, `session/*`, `models` and `wire/replay` are server-only. Browser or SSR bundles may import `wire/schema` and `wire/fold`.
-- Persist completed entries before emitting their events, and keep replay and live events compatible with the same reducer.
-- Turns, tool calls and provider requests are traced with GenAI span names (`invoke_agent`, `execute_tool`, `chat`). Provider requests are traced only on `Models` from `createAgentModels`. Spans carry identifiers, models, usage and outcome, never prompts, outputs or tool arguments.
-- Read `docs/agent-architecture.md` before changing lifecycle, persistence or wire contracts.
+- Read `docs/agent-architecture.md` before changing how a message is admitted, driven or streamed.

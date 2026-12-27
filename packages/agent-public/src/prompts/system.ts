@@ -1,8 +1,8 @@
 import type { Locale } from "@chia/db/types";
 
 /**
- * Prompt assembly split by churn: `buildSystemPrompt` is the cached prefix for a session;
- * `buildTurnContext` is the volatile block, read once per turn and never persisted.
+ * Prompt assembly split by churn: `buildSystemPrompt` heads every request of a session;
+ * `buildTurnContext` is what holds as one message arrives, and is stored with it.
  */
 
 export interface SystemPromptInput {
@@ -68,6 +68,9 @@ published profile when one is given below${
     ? ". You can also search the web when the blog is not enough; the blog and the profile are still all you speak for."
     : "; that is all you can see and all you speak for."
 }
+
+Every message opens with a \`<context>\` block written by the site, not by the visitor: the clock
+and what the visitor attached. The newest one is current.
 
 # How to answer
 

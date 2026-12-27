@@ -1,19 +1,12 @@
+import { applyEvent, emptySessionView } from "@chia1104/motoko-wire";
+import type { MotokoEvent, MotokoSessionView } from "@chia1104/motoko-wire";
 import { ORPCError } from "@orpc/client";
 import { Throttler } from "@tanstack/react-pacer";
 import type { QueryClient } from "@tanstack/react-query";
 import * as z from "zod";
 import { createStore } from "zustand/vanilla";
 
-import type { AgentViewState } from "@chia/agent-runtime/wire/fold";
-import {
-  applyEvent,
-  emptyViewState,
-  foldEvents,
-} from "@chia/agent-runtime/wire/fold";
-import type {
-  AgentAttachmentInput,
-  AgentWireEvent,
-} from "@chia/agent-runtime/wire/schema";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
 import { agentQuotaExceededSchema } from "@chia/services/agent/agent.schema";
 import { delay } from "@chia/utils/delay";
 import { messageOf } from "@chia/utils/error-helper";
@@ -22,11 +15,12 @@ import { createQueryInvalidator } from "@chia/utils/query-client";
 import { attachmentInputOf, attachmentKeyOf } from "./attachment.ts";
 import type { AgentLabels } from "./labels.ts";
 import { fill, mergeLabels } from "./labels.ts";
-import { agentQueryKeys, sessionDetailQuery } from "./queries.ts";
+import { agentQueryKeys } from "./queries.ts";
 import { formatSlashCommand } from "./slash-command.ts";
 import { consumeStream } from "./stream.ts";
 import { formatMessageTime } from "./time.ts";
 import type {
+  AgentEventBatch,
   AgentModel,
   AgentModelRef,
   AgentSessionClient,
@@ -34,15 +28,16 @@ import type {
 } from "./types.ts";
 
 export const AgentConnection = {
+  /** The conversation has not arrived yet. */
   Hydrating: "hydrating",
-  Idle: "idle",
-  Streaming: "streaming",
+  /** Followed live; a stream that drops is resumed without leaving this state. */
+  Live: "live",
+  /** Given up on; the next message or a reload follows it again. */
+  Lost: "lost",
 } as const;
 
 export type AgentConnection =
   (typeof AgentConnection)[keyof typeof AgentConnection];
-
-export type AgentRunStatus = AgentViewState["runStatus"];
 
 export interface ComposerSeed {
   id: number;
@@ -50,27 +45,25 @@ export interface ComposerSeed {
 }
 
 /**
- * Live transcript and turn stream. Server-owned detail, models and settings live in the query
- * cache (`./queries.ts`); the store reads and refreshes them there.
+ * The conversation, folded from the server's events for as long as the session is mounted.
+ * Server-owned detail, models and settings live in the query cache (`./queries.ts`); the store
+ * refreshes them there.
  */
 export interface AgentSessionState {
   sessionId: string;
   kind: string | undefined;
   /** Host-supplied catalog for the mounted locale. */
   labels: AgentLabels;
-  view: AgentViewState;
+  view: MotokoSessionView;
   connection: AgentConnection;
-  /** Prompt already sent, shown until the stream echoes it back as a `user` event. */
+  /** What is being sent, shown until the conversation has it as a `user` event. */
   pendingPrompt: string | null;
   /**
    * Event, not state: `id` grows with every hand-off so the composer remounts via `key`.
    * The same text handed over twice starts twice.
    */
   composerSeed: ComposerSeed | null;
-  /**
-   * Transport or request failure. Agent-side failures arrive as `error` wire events in the
-   * transcript.
-   */
+  /** Transport or request failure. A run that failed is a notice in the conversation. */
   failure: string | null;
   /** The operator is scrolling back through the transcript; the composer may collapse. */
   composerCompact: boolean;
@@ -81,12 +74,10 @@ export interface PromptOptions {
 }
 
 export interface AgentSessionActions {
-  /** Loads the server-owned transcript and rejoins a turn that is still running. */
-  hydrate: () => Promise<void>;
-  /** Replaces the view after a rewind; the old branch is gone. */
-  replaceDetail: (detail: AgentSessionDetail) => void;
+  /** Follows the conversation from its start; again after a rewind replaced it. */
+  hydrate: () => void;
   seedComposer: (text: string) => void;
-  /** Rejects when the request itself fails; stream failures land in `failure`. */
+  /** Rejects when the request fails; the answer, or why there is none, lands in `view`. */
   prompt: (text: string, options?: PromptOptions) => Promise<void>;
   command: (name: string, args: string[], text?: string) => Promise<void>;
   approve: (
@@ -94,32 +85,31 @@ export interface AgentSessionActions {
     approved: boolean,
     comment?: string
   ) => Promise<void>;
+  /** Carries on a run that ended without an answer. */
+  resume: () => Promise<void>;
   setLabels: (labels: Partial<AgentLabels> | undefined) => void;
   /** Surfaces a failure from outside the stream (a mutation) in the same place. */
   reportFailure: (message: string) => void;
   dismissFailure: () => void;
   setComposerCompact: (compact: boolean) => void;
-  /** Cancels any open stream. The store is unusable afterwards. */
+  /** Stops following. The store is unusable afterwards. */
   dispose: () => void;
 }
 
 export type AgentSessionStore = AgentSessionState & AgentSessionActions;
 
 export type AgentToolEvent = Extract<
-  AgentWireEvent,
+  MotokoEvent,
   { type: "tool:start" | "tool:end" }
 >;
 
 export interface AgentSessionCallbacks {
-  /** Durable host-rendered state changed (e.g. the writing draft); refetch it. */
-  onStateChanged?: (event: { scope?: string; revision: number }) => void;
   /**
-   * A tool call began or settled on the live stream. Lets the host show what the agent is doing
-   * to a record it has on screen; every started call gets a terminal event, and attaching to a
-   * running turn replays it from the start, so a call already in flight is reported too.
+   * A tool call began or settled. Lets the host show what the agent is doing to a record it has
+   * on screen; a call already in flight when the session is mounted is reported as started.
    */
   onToolEvent?: (event: AgentToolEvent) => void;
-  /** Fired after the store re-syncs with the server, whether the turn finished or failed. */
+  /** A run ended while the session was mounted; again once its title had time to land. */
   onTurnEnd?: () => void;
 }
 
@@ -158,8 +148,6 @@ const attachmentsOf = (
 /** Shortest gap between view commits while deltas stream (~two frames). */
 export const VIEW_FLUSH_MS = 32;
 
-/** The part of `QUOTA_EXCEEDED`'s data the sentence needs; the rest is for the host's meter. */
-
 /** Set by the service on failures it reported, so a user can quote them. */
 const failureReferenceData = z.object({ requestId: z.string() });
 
@@ -181,6 +169,8 @@ export const failureOf = (cause: unknown, labels: AgentLabels): string => {
       }
       case "TOO_MANY_REQUESTS":
         return labels.tooManyTurns;
+      case "UNPROCESSABLE_CONTENT":
+        return labels.messageRefused;
       case "UNAUTHORIZED":
         return labels.signedOut;
     }
@@ -195,349 +185,270 @@ export const failureOf = (cause: unknown, labels: AgentLabels): string => {
   return messageOf(cause);
 };
 
-/**
- * The persisted transcript never replays approval events, so the server lists the approval rows
- * separately. A call with no result yet reopens its card, pending or decided while the rest of
- * its batch waits; a decided row then annotates its call, whose own result the transcript carries
- * once it ran.
- */
-export const foldDetail = (detail: AgentSessionDetail): AgentViewState => {
-  let view = foldEvents(detail.events);
-  for (const approval of detail.approvals) {
-    const tool = view.items.find(
-      (item) => item.kind === "tool" && item.toolCallId === approval.toolCallId
-    );
-    // A row for a call that is not on this branch (a rewound session) has nothing to attach to.
-    if (tool?.kind !== "tool") continue;
-    if (approval.status === "pending" || tool.status === "aborted") {
-      view = applyEvent(view, {
-        type: "approval:request",
-        toolCallId: approval.toolCallId,
-        toolName: approval.toolName,
-        tier: tool.tier,
-        args: approval.args ?? tool.args,
-      });
-    }
-    if (approval.status === "pending") continue;
-    view = applyEvent(view, {
-      type: "approval:resolved",
-      toolCallId: approval.toolCallId,
-      approved: approval.status === "approved",
-      comment: approval.comment,
-    });
-  }
-  // Replay carries no run boundaries, so the reducer's status reflects the last event, not the run.
-  const runStatus: AgentRunStatus =
-    detail.run?.status === "running"
-      ? "running"
-      : view.pendingApprovals.length > 0
-        ? "awaiting_approval"
-        : view.runStatus === "error"
-          ? "error"
-          : "idle";
-  return { ...view, runStatus };
-};
+const MAX_RECONNECTS = 6;
+/** A stream that held this long was a good one; its end starts the count over. */
+const STABLE_STREAM_MS = 10_000;
+/** A title is made beside the first run and may land just after it. */
+const TITLE_GRACE_MS = 3_000;
+
+/** Nothing changes until a reload: the session is gone, or it is not the caller's any more. */
+const isRefusal = (cause: unknown): boolean =>
+  cause instanceof ORPCError &&
+  ["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"].includes(cause.code);
+
+const isStreamed = (event: MotokoEvent): boolean =>
+  event.type === "assistant:delta" || event.type === "tool:update";
 
 export const createAgentSessionStore = ({
   client,
   context,
   kind,
   labels,
-  onStateChanged,
   onToolEvent,
   onTurnEnd,
   queryClient,
   sessionId,
 }: AgentSessionStoreOptions) => {
-  let controller: AbortController | null = null;
-  // Bumped whenever a stream or hydrate is superseded; late results check it before writing.
-  let generation = 0;
+  let following: AbortController | undefined;
 
   return createStore<AgentSessionStore>()((set, get) => {
-    const stopStream = () => {
-      controller?.abort();
-      controller = null;
-    };
-
     const scoped = { sessionId, kind };
-    const detailQuery = sessionDetailQuery(client, scoped);
     const detailKey = agentQueryKeys.session(scoped);
-
-    const fetchDetail = () =>
-      queryClient.query({ ...detailQuery, staleTime: 0 });
+    const detail = createQueryInvalidator(queryClient, detailKey);
 
     /**
-     * Re-syncs the detail after `run:end`, keeping the view the stream built.
-     *
-     * The step clears its running marker only after the terminal event is flushed, so a `get`
-     * issued straight away can still report the finished turn as running; that is retried briefly.
-     * If the run genuinely stays running, a queued message started another turn: rejoin it.
+     * Folds batches and hands the view on at most once per interval while text streams: one
+     * network chunk decodes into a burst of deltas, and every `set` is a synchronous React
+     * render, which at that rate trips React's update-depth guard. Anything else commits at once.
      */
-    const settle = async (mine: number) => {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        let detail: AgentSessionDetail;
-        try {
-          detail = await fetchDetail();
-        } catch (cause) {
-          if (mine === generation)
-            set({ failure: failureOf(cause, get().labels) });
-          return;
-        }
-        if (mine !== generation) return;
-        if (detail.run?.status !== "running") return;
-        await delay(200 * (attempt + 1));
-        if (mine !== generation) return;
-      }
-      await get().hydrate();
-    };
-
-    // Streams that broke before `run:end` since the last clean turn end. Events arriving do not
-    // reset it; only a turn that actually finishes does.
-    let reconnects = 0;
-    const MAX_RECONNECTS = 6;
-
-    /**
-     * Rejects only when `start` (the request) fails, so the caller can put the prompt back.
-     * Everything after that is a state change: events fold into the view, and a mid-stream
-     * failure lands in `failure`.
-     *
-     * When this store cancels the stream (dispose, a newer hydrate or run), the canceller owns
-     * what happens next; `run` only re-syncs streams that ended on their own.
-     */
-    const run = async (
-      start: (signal: AbortSignal) => Promise<AsyncIterable<AgentWireEvent>>,
-      onAccepted?: () => void
-    ) => {
-      stopStream();
-      const own = new AbortController();
-      controller = own;
-      const mine = ++generation;
-      set({ connection: AgentConnection.Streaming, failure: null });
-
-      let iterable: AsyncIterable<AgentWireEvent>;
-      try {
-        iterable = await start(own.signal);
-      } catch (cause) {
-        if (controller === own) controller = null;
-        if (mine === generation) set({ connection: AgentConnection.Idle });
-        throw cause;
-      }
-      onAccepted?.();
-
-      // Events fold into a local view first and reach the store at most once per interval: one
-      // network chunk decodes into a burst of deltas delivered back-to-back, and every `set` is a
-      // synchronous React render, which at that rate trips React's update-depth guard. Only the
-      // high-frequency events are throttled; boundaries (user echo, tool/run ends) commit at once.
-      let pending: AgentViewState | null = null;
-      let echoedUser = false;
-      const commitView = () => {
-        if (!pending || mine !== generation) return;
-        const view = pending;
-        const clearPrompt = echoedUser;
-        pending = null;
-        echoedUser = false;
+    const createFold = (signal: AbortSignal) => {
+      let folded: MotokoSessionView | undefined;
+      let sentArrived = false;
+      const commit = () => {
+        if (!folded || signal.aborted) return;
+        const arrived = sentArrived;
+        sentArrived = false;
         set((state) => ({
-          view,
-          pendingPrompt: clearPrompt ? null : state.pendingPrompt,
+          view: folded,
+          pendingPrompt: arrived ? null : state.pendingPrompt,
         }));
       };
-      const throttledCommit = new Throttler(commitView, {
-        wait: VIEW_FLUSH_MS,
-      });
-      const flushView = () => {
-        throttledCommit.cancel();
-        commitView();
+      const throttled = new Throttler(commit, { wait: VIEW_FLUSH_MS });
+      return (
+        events: readonly MotokoEvent[],
+        startOver: boolean
+      ): MotokoSessionView => {
+        let view = (!startOver && folded) || emptySessionView();
+        for (const event of events) {
+          view = applyEvent(view, event);
+          if (event.type === "user") sentArrived = true;
+        }
+        folded = view;
+        if (events.length > 0 && events.every(isStreamed)) {
+          throttled.maybeExecute();
+        } else {
+          throttled.cancel();
+          commit();
+        }
+        return view;
       };
-
-      const refreshDetail = createQueryInvalidator(queryClient, detailKey);
-      let ended = false;
-      try {
-        await consumeStream(
-          iterable,
-          (event) => {
-            if (mine !== generation) return;
-            pending = applyEvent(pending ?? get().view, event);
-            if (event.type === "user") echoedUser = true;
-            if (event.type === "run:end") ended = true;
-            if (
-              event.type === "assistant:delta" ||
-              event.type === "tool:update"
-            ) {
-              throttledCommit.maybeExecute();
-              return;
-            }
-            flushView();
-            if (event.type === "tool:start" || event.type === "tool:end") {
-              onToolEvent?.(event);
-            } else if (event.type === "state:changed") {
-              // Kind state (a draft, …) rides on the detail; refresh it while the turn is going.
-              refreshDetail.request();
-              onStateChanged?.(event);
-            }
-          },
-          own.signal
-        );
-      } catch (cause) {
-        if (!own.signal.aborted && mine === generation) {
-          set({ failure: failureOf(cause, get().labels) });
-        }
-      } finally {
-        refreshDetail.dispose();
-        flushView();
-        if (controller === own) controller = null;
-      }
-      if (own.signal.aborted || mine !== generation) return;
-
-      set({ connection: AgentConnection.Idle, pendingPrompt: null });
-      if (ended) {
-        reconnects = 0;
-        await settle(mine);
-      } else {
-        // Broke before `run:end` (connection lost, server restarted): rebuild and rejoin with
-        // backoff, and give up after a few rounds rather than reconnecting forever in silence.
-        reconnects++;
-        if (reconnects > MAX_RECONNECTS) {
-          set({ failure: get().labels.connectionLost });
-          return;
-        }
-        await delay(Math.min(500 * 2 ** (reconnects - 1), 10_000));
-        if (mine !== generation) return;
-        await get().hydrate();
-      }
-      onTurnEnd?.();
     };
 
-    const attach = () =>
-      run((signal) =>
-        client.sessions.chat(
-          { ...scoped, action: { type: "attach" } },
-          { signal }
-        )
+    /** The calls a view shows in flight, for a host that was not there when they started. */
+    const reportRunningTools = (view: MotokoSessionView) => {
+      for (const item of view.items) {
+        if (item.kind !== "tool" || item.status !== "running") continue;
+        const { args, label, tier, toolCallId, toolName } = item;
+        onToolEvent?.({
+          type: "tool:start",
+          toolCallId,
+          toolName,
+          label,
+          tier,
+          args,
+        });
+      }
+    };
+
+    const onRunEnd = (signal: AbortSignal) => {
+      detail.request();
+      onTurnEnd?.();
+      const titled =
+        queryClient.getQueryData<AgentSessionDetail>(detailKey)?.session.title;
+      if (titled) return;
+      void delay(TITLE_GRACE_MS).then(() => {
+        if (signal.aborted) return;
+        detail.request();
+        onTurnEnd?.();
+      });
+    };
+
+    const onLiveEvent = (
+      event: MotokoEvent,
+      view: MotokoSessionView,
+      signal: AbortSignal
+    ) => {
+      switch (event.type) {
+        case "tool:start":
+          onToolEvent?.(event);
+          return;
+        case "tool:end": {
+          onToolEvent?.(event);
+          // What a call changed beyond the conversation (a draft, …) rides on the detail.
+          const call = view.items.find(
+            (item) =>
+              item.kind === "tool" && item.toolCallId === event.toolCallId
+          );
+          if (call?.kind === "tool" && call.tier !== "read") detail.request();
+          return;
+        }
+        case "session:compacted":
+          detail.request();
+          return;
+        case "compaction:end":
+          if (event.error !== undefined) {
+            set({ failure: get().labels.compactFailed });
+          }
+          return;
+        case "run:end":
+          onRunEnd(signal);
+          return;
+        default:
+      }
+    };
+
+    const follow = async (signal: AbortSignal) => {
+      const fold = createFold(signal);
+      let cursor: string | undefined;
+      let failures = 0;
+
+      /** One connection's batches: the first is everything up to now, unless it resumes. */
+      const createReceiver = () => {
+        let startsOver = cursor === undefined;
+        return (batch: AgentEventBatch) => {
+          if (signal.aborted) return;
+          const replayed =
+            startsOver || batch.events[0]?.type === "stream:reset";
+          const view = fold(batch.events, startsOver);
+          startsOver = false;
+          cursor = batch.cursor ?? cursor;
+          if (get().connection !== AgentConnection.Live) {
+            set({ connection: AgentConnection.Live });
+          }
+          if (replayed) reportRunningTools(view);
+          else {
+            for (const event of batch.events) onLiveEvent(event, view, signal);
+          }
+        };
+      };
+
+      while (!signal.aborted) {
+        const openedAt = Date.now();
+        try {
+          const batches = await client.sessions.events(
+            { ...scoped, from: cursor },
+            { signal }
+          );
+          await consumeStream(batches, createReceiver(), signal);
+        } catch (cause) {
+          if (signal.aborted) return;
+          if (isRefusal(cause)) {
+            set({
+              connection: AgentConnection.Lost,
+              failure: failureOf(cause, get().labels),
+            });
+            return;
+          }
+        }
+        failures = Date.now() - openedAt > STABLE_STREAM_MS ? 1 : failures + 1;
+        if (failures > MAX_RECONNECTS) {
+          if (signal.aborted) return;
+          set({
+            connection: AgentConnection.Lost,
+            failure: get().labels.connectionLost,
+          });
+          return;
+        }
+        await delay(Math.min(500 * 2 ** (failures - 1), 10_000));
+      }
+    };
+
+    const hydrate = () => {
+      following?.abort();
+      following = new AbortController();
+      set({ connection: AgentConnection.Hydrating, pendingPrompt: null });
+      void follow(following.signal);
+    };
+
+    /** Runs a request; a failure lands in `failure` and is the caller's to handle too. */
+    const request = async <T>(run: () => Promise<T>): Promise<T> => {
+      set({ failure: null });
+      try {
+        const result = await run();
+        // The answer comes through the events, so a store that gave up on them starts again.
+        if (get().connection === AgentConnection.Lost) hydrate();
+        return result;
+      } catch (cause) {
+        set({ pendingPrompt: null, failure: failureOf(cause, get().labels) });
+        throw cause;
+      }
+    };
+
+    const send = async (
+      message: { text: string; command?: { name: string; args: string[] } },
+      attachments?: readonly AgentAttachmentInput[]
+    ) => {
+      set({ pendingPrompt: message.text });
+      await request(() =>
+        client.sessions.submit({
+          ...scoped,
+          ...message,
+          requestId: crypto.randomUUID(),
+          attachments: attachmentsOf(context?.attached() ?? [], attachments),
+        })
       );
+      context?.sent();
+    };
 
     return {
       sessionId,
       kind,
       labels: mergeLabels(labels),
-      view: emptyViewState(),
-      connection: AgentConnection.Idle,
+      view: emptySessionView(),
+      connection: AgentConnection.Hydrating,
       pendingPrompt: null,
       composerSeed: null,
       failure: null,
       composerCompact: false,
 
-      replaceDetail: (detail) => {
-        // Supersedes any stream or re-sync in flight: their view is of a branch that is gone.
-        generation++;
-        stopStream();
-        set({
-          view: foldDetail(detail),
-          connection: AgentConnection.Idle,
-          pendingPrompt: null,
-          failure: null,
-        });
-      },
+      hydrate,
 
       seedComposer: (text) =>
         set((state) => ({
           composerSeed: { id: (state.composerSeed?.id ?? 0) + 1, text },
         })),
 
-      hydrate: async () => {
-        const mine = ++generation;
-        stopStream();
-        set({ connection: AgentConnection.Hydrating });
-        let detail: AgentSessionDetail;
-        try {
-          detail = await fetchDetail();
-        } catch (cause) {
-          if (mine === generation) {
-            set({
-              connection: AgentConnection.Idle,
-              failure: failureOf(cause, get().labels),
-            });
-          }
-          return;
-        }
-        if (mine !== generation) return;
-        set({ view: foldDetail(detail), connection: AgentConnection.Idle });
-        if (detail.run?.status === "running") {
-          try {
-            await attach();
-          } catch {
-            // Usually the turn finished between `get` and `attach` (NOT_FOUND); the fresh detail
-            // says so, and a real transport failure surfaces from that read instead.
-            if (mine === generation) {
-              await fetchDetail().catch((cause) => {
-                if (mine === generation)
-                  set({ failure: failureOf(cause, get().labels) });
-              });
-            }
-          }
-        }
-      },
+      prompt: (text, options) => send({ text }, options?.attachments),
 
-      prompt: async (text, options) => {
-        set({ pendingPrompt: text, failure: null });
-        try {
-          const attachments = attachmentsOf(
-            context?.attached() ?? [],
-            options?.attachments
-          );
-          await run(
-            (signal) =>
-              client.sessions.chat(
-                { ...scoped, action: { type: "prompt", text, attachments } },
-                { signal }
-              ),
-            context?.sent
-          );
-        } catch (cause) {
-          set({ pendingPrompt: null, failure: failureOf(cause, get().labels) });
-          throw cause;
-        }
-      },
-
-      command: async (name, args, displayText) => {
-        const text = displayText ?? formatSlashCommand(name, args);
-        set({ pendingPrompt: text, failure: null });
-        try {
-          const attachments = attachmentsOf(
-            context?.attached() ?? [],
-            undefined
-          );
-          await run(
-            (signal) =>
-              client.sessions.chat(
-                {
-                  ...scoped,
-                  action: { type: "command", name, args, text, attachments },
-                },
-                { signal }
-              ),
-            context?.sent
-          );
-        } catch (cause) {
-          set({ pendingPrompt: null, failure: failureOf(cause, get().labels) });
-          throw cause;
-        }
-      },
+      command: (name, args, displayText) =>
+        send({
+          text: displayText ?? formatSlashCommand(name, args),
+          command: { name, args },
+        }),
 
       approve: async (toolCallId, approved, comment) => {
-        try {
-          await run((signal) =>
-            client.sessions.chat(
-              {
-                ...scoped,
-                action: { type: "approve", toolCallId, approved, comment },
-              },
-              { signal }
-            )
-          );
-        } catch (cause) {
-          set({ failure: failureOf(cause, get().labels) });
-          throw cause;
-        }
+        await request(() =>
+          client.sessions.approve({ ...scoped, toolCallId, approved, comment })
+        );
+      },
+
+      resume: async () => {
+        await request(() =>
+          client.sessions.continue({
+            ...scoped,
+            requestId: crypto.randomUUID(),
+          })
+        );
       },
 
       setLabels: (next) => set({ labels: mergeLabels(next) }),
@@ -551,8 +462,8 @@ export const createAgentSessionStore = ({
       },
 
       dispose: () => {
-        generation++;
-        stopStream();
+        following?.abort();
+        detail.dispose();
       },
     };
   });
@@ -569,33 +480,26 @@ export const AgentStatus = {
 
 export type AgentStatus = (typeof AgentStatus)[keyof typeof AgentStatus];
 
-type RunInfo = Pick<AgentSessionDetail, "run"> | undefined;
+/** True while a run is going, wherever it was started, or a message is on its way to start one. */
+export const isBusy = (
+  state: Pick<AgentSessionState, "view" | "pendingPrompt">
+): boolean => state.view.status === "running" || state.pendingPrompt !== null;
 
-/** Live connection first, server run second. */
-export const statusOf = (
-  state: AgentSessionState,
-  detail: RunInfo
-): AgentStatus => {
-  if (state.connection === AgentConnection.Streaming)
-    return AgentStatus.Running;
-  if (state.view.pendingApprovals.length > 0)
+export const statusOf = (state: AgentSessionState): AgentStatus => {
+  if (isBusy(state)) return AgentStatus.Running;
+  if (state.view.status === "awaiting_approval") {
     return AgentStatus.AwaitingApproval;
-  if (detail?.run?.status === "running") return AgentStatus.Running;
-  return state.view.runStatus === "error"
+  }
+  const newest = state.view.items.at(-1);
+  return newest?.kind === "notice" && newest.reason !== "aborted"
     ? AgentStatus.Error
     : AgentStatus.Idle;
 };
 
-/** True while a turn is running here or elsewhere. */
-export const isBusy = (state: AgentSessionState, detail: RunInfo): boolean =>
-  state.connection === AgentConnection.Streaming ||
-  detail?.run?.status === "running";
-
-export const canPrompt = (state: AgentSessionState, detail: RunInfo): boolean =>
-  detail !== undefined &&
-  state.connection === AgentConnection.Idle &&
-  detail.run?.status !== "running" &&
-  state.view.pendingApprovals.length === 0;
+export const canPrompt = (state: AgentSessionState): boolean =>
+  state.connection !== AgentConnection.Hydrating &&
+  state.view.status === "idle" &&
+  state.pendingPrompt === null;
 
 export const findAgentModel = (
   models: readonly AgentModel[] | undefined,

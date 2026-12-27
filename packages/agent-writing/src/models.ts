@@ -1,19 +1,15 @@
 import {
   AgentProvider,
   createAgentCatalog,
-  createAgentModels,
   houseModel,
   listModels,
-  NO_ACCESS,
   resolveModel,
 } from "@chia/agent-runtime/models";
 import type {
-  AgentModel,
   AgentModelAccess,
   AgentModelInfo,
   AgentModelPredicate,
   AgentModelRef,
-  AgentModels,
 } from "@chia/agent-runtime/models";
 import type { AgentSessionDefaults } from "@chia/agent-runtime/types";
 import { ProviderId } from "@chia/ai/provider";
@@ -39,19 +35,8 @@ export const isWritingModel: AgentModelPredicate = (ref) => {
 export const DEFAULT_WRITING_MODEL: AgentModelRef = houseModel("writing");
 
 /**
- * Resolves a session's model. Defaults to a credential-free collection (gateway only), so a
- * missing native key fails as `UnknownAgentModelError` instead of billing the house account.
- */
-export const resolveWritingModel = (
-  ref: AgentModelRef,
-  models: AgentModels = createAgentModels(),
-  access: AgentModelAccess = NO_ACCESS
-): AgentModel => resolveModel(ref, isWritingModel, models, access);
-
-/**
  * Validates a selection against the catalogue, not a credential-bearing collection.
- * `isWritingModel` admits any native id, so a typo would persist and then fail inside the
- * workflow step.
+ * `isWritingModel` admits any native id, so a typo would persist and then fail every run.
  */
 export const assertWritingModel = (
   ref: AgentModelRef,

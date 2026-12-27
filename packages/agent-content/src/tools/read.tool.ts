@@ -1,11 +1,7 @@
+import type { AppToolDefinition, ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { defineTool, jsonBlock } from "@chia/agent-runtime/tools";
-import type {
-  AgentTool,
-  ToolFactory,
-  ToolSpec,
-} from "@chia/agent-runtime/tools";
+import { defineAgentTool, jsonBlock } from "@chia/agent-runtime/tools";
 import { buildDocumentContext } from "@chia/ai/embeddings/context";
 import { RERANK_ANSWERABLE_FLOOR } from "@chia/ai/rerank/provider";
 import { Locale } from "@chia/db/types";
@@ -32,8 +28,11 @@ export const answerableNote = (answerable: number | null): string =>
     ? `The posts probably do not cover this (answerable ${answerable.toFixed(2)}); say so rather than stretching a hit.\n\n`
     : "";
 
-export const searchPostsSpec = {
+export const searchPostsTool = defineAgentTool({
   name: ContentToolName.SearchPosts,
+  label: "Search posts",
+  tier: "read",
+  replay: "safe",
   description:
     "Search posts. `semantic` matches on meaning (best for topics); `keyword` matches " +
     "on literal terms (best for names, APIs, error messages). Each hit's `matches` are the places " +
@@ -70,12 +69,8 @@ export const searchPostsSpec = {
       })
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const searchPostsTool = defineTool(
-  searchPostsSpec,
-  (context: ContentToolContext) => async (params) => {
-    const { hits, answerable } = await context.content.searchPosts({
+  async execute(params, { ports }: ToolContext<ContentToolContext>) {
+    const { hits, answerable } = await ports.content.searchPosts({
       keyword: params.keyword,
       locale: params.locale,
       mode: params.mode === "keyword" ? "keyword" : "semantic",
@@ -96,11 +91,14 @@ export const searchPostsTool = defineTool(
       text: `${answerableNote(answerable)}${hits.length} matching post(s):\n\n${jsonBlock(hits)}`,
       details: { hits, answerable },
     };
-  }
-);
+  },
+});
 
-export const getPostSpec = {
+export const getPostTool = defineAgentTool({
   name: ContentToolName.GetPost,
+  label: "Read post",
+  tier: "read",
+  replay: "safe",
   description:
     "Read one post in full, including every locale's metadata and MDX body. Pass the `slug` " +
     "returned by `search_posts` or `list_posts`. Long bodies degrade to their matched sections " +
@@ -124,12 +122,8 @@ export const getPostSpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const getPostTool = defineTool(
-  getPostSpec,
-  (context: ContentToolContext) => async (params) => {
-    const post = await context.content.getPost({
+  async execute(params, { ports }: ToolContext<ContentToolContext>) {
+    const post = await ports.content.getPost({
       slug: params.slug,
       locale: params.locale,
     });
@@ -142,7 +136,7 @@ export const getPostTool = defineTool(
      * One token budget shared by every locale of the post, rather than a per-locale character
      * cap. A 3-locale zh-TW post could otherwise be "within the limit" three times over.
      */
-    const context_ = await buildDocumentContext(
+    const budgeted = await buildDocumentContext(
       post.translations.map((translation) => ({
         slug: post.slug,
         locale: translation.locale,
@@ -157,7 +151,7 @@ export const getPostTool = defineTool(
     );
 
     const byLocale = new Map(
-      context_.documents.map((document) => [document.locale, document])
+      budgeted.documents.map((document) => [document.locale, document])
     );
     const translations = post.translations.map((translation) => {
       const document = byLocale.get(translation.locale);
@@ -171,19 +165,22 @@ export const getPostTool = defineTool(
     });
 
     return {
-      text: `Post "${post.slug}" (${context_.totalTokens} tokens of ${context_.budget}):\n\n${jsonBlock(
+      text: `Post "${post.slug}" (${budgeted.totalTokens} tokens of ${budgeted.budget}):\n\n${jsonBlock(
         { ...post, translations }
       )}`,
       details: {
         post: { ...post, translations },
-        contextTokens: context_.totalTokens,
+        contextTokens: budgeted.totalTokens,
       },
     };
-  }
-);
+  },
+});
 
-export const listPostsSpec = {
+export const listPostsTool = defineAgentTool({
   name: ContentToolName.ListPosts,
+  label: "List posts",
+  tier: "read",
+  replay: "safe",
   description:
     "List posts and notes by publication date, newest first, with `total`: how many match in " +
     "all, beyond the `limit` returned. Filter by type, tag or date range to enumerate or count " +
@@ -222,12 +219,8 @@ export const listPostsSpec = {
       )
       .optional(),
   }),
-} satisfies ToolSpec;
-
-export const listPostsTool = defineTool(
-  listPostsSpec,
-  (context: ContentToolContext) => async (params) => {
-    const { posts, total } = await context.content.listPosts({
+  async execute(params, { ports }: ToolContext<ContentToolContext>) {
+    const { posts, total } = await ports.content.listPosts({
       limit: params.limit ?? 20,
       published: params.published,
       type: params.type,
@@ -239,38 +232,25 @@ export const listPostsTool = defineTool(
       text: `${posts.length} of ${total} matching post(s):\n\n${jsonBlock(posts)}`,
       details: { posts, total },
     };
-  }
-);
+  },
+});
 
-export const listTagsSpec = {
+export const listTagsTool = defineAgentTool({
   name: ContentToolName.ListTags,
+  label: "List tags",
+  tier: "read",
+  replay: "safe",
   description: "List every tag with its localised names.",
   parameters: z.object({}),
-} satisfies ToolSpec;
-
-export const listTagsTool = defineTool(
-  listTagsSpec,
-  (context: ContentToolContext) => async () => {
-    const tags = await context.content.listTags();
+  async execute(_params, { ports }: ToolContext<ContentToolContext>) {
+    const tags = await ports.content.listTags();
     return {
       text: `${tags.length} tag(s):\n\n${jsonBlock(tags)}`,
       details: { tags },
     };
-  }
-);
+  },
+});
 
 /** Order is the order the model sees the tools in. */
-export const contentReadTools: readonly ToolFactory<ContentToolContext>[] = [
-  searchPostsTool,
-  getPostTool,
-  listPostsTool,
-  listTagsTool,
-];
-
-export const contentReadToolSpecs: ToolSpec[] = contentReadTools.map(
-  (tool) => tool.spec
-);
-
-export const createContentReadTools = (
-  context: ContentToolContext
-): AgentTool[] => contentReadTools.map((tool) => tool(context));
+export const contentReadTools: readonly AppToolDefinition<ContentToolContext>[] =
+  [searchPostsTool, getPostTool, listPostsTool, listTagsTool];

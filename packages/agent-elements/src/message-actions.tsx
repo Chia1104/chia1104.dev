@@ -7,7 +7,6 @@ import {
   AlertDialog,
   Button,
   Card,
-  Checkbox,
   Form,
   Input,
   Label,
@@ -24,7 +23,7 @@ import {
   useAgentSession,
   useCanPrompt,
   useForkSession,
-  useNavigateSession,
+  useRewindSession,
 } from "./provider.tsx";
 import { SESSION_TITLE_MAX_LENGTH } from "./session-tabs.tsx";
 
@@ -86,7 +85,6 @@ export const MessageActions = ({
         isOpen={pending === PendingAction.Fork}
         messageId={messageId}
         onClose={close}
-        position={role === "user" ? "before" : "at"}
       />
     </span>
   );
@@ -134,13 +132,12 @@ const RewindDialog = ({
   text: string;
 }) => {
   const labels = useAgentLabels();
-  const navigate = useNavigateSession();
+  const rewind = useRewindSession();
   const seedComposer = useAgentSession((state) => state.seedComposer);
-  const [summarize, setSummarize] = useState(false);
 
   const confirm = async () => {
     try {
-      await navigate.mutateAsync({ entryId: messageId, summarize });
+      await rewind.mutateAsync({ messageId });
       seedComposer(text);
       onClose();
     } catch {
@@ -152,7 +149,7 @@ const RewindDialog = ({
     <AlertDialog.Backdrop
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open && !navigate.isPending) onClose();
+        if (!open && !rewind.isPending) onClose();
       }}>
       <AlertDialog.Container>
         <AlertDialog.Dialog className="sm:max-w-sm">
@@ -172,31 +169,17 @@ const RewindDialog = ({
             <p className="text-muted mb-3 text-sm">
               {labels.rewindDescription}
             </p>
-            <Checkbox
-              variant="secondary"
-              isDisabled={navigate.isPending}
-              isSelected={summarize}
-              onChange={setSummarize}>
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <Label className="text-muted text-xs">
-                  {labels.rewindSummarize}
-                </Label>
-              </Checkbox.Content>
-            </Checkbox>
           </AlertDialog.Body>
           <AlertDialog.Footer>
             <Button
-              isDisabled={navigate.isPending}
+              isDisabled={rewind.isPending}
               onPress={onClose}
               size="sm"
               variant="tertiary">
               {labels.cancel}
             </Button>
             <Button
-              isPending={navigate.isPending}
+              isPending={rewind.isPending}
               onPress={() => void confirm()}
               size="sm">
               {labels.rewind}
@@ -213,12 +196,10 @@ const ForkDialog = ({
   isOpen,
   messageId,
   onClose,
-  position,
 }: {
   isOpen: boolean;
   messageId: string;
   onClose: () => void;
-  position: "before" | "at";
 }) => {
   const labels = useAgentLabels();
   const fork = useForkSession();
@@ -231,8 +212,7 @@ const ForkDialog = ({
     if (!canSubmit) return;
     try {
       await fork.mutateAsync({
-        entryId: messageId,
-        position,
+        messageId,
         title: trimmed || undefined,
       });
       onClose();

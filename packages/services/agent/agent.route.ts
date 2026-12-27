@@ -1,4 +1,3 @@
-import type { AgentWireEvent } from "@chia/agent-runtime/wire/schema";
 import { withORPCErrors } from "@chia/service-kit/adapters/orpc";
 
 import { contractOS } from "../shared/context";
@@ -12,7 +11,6 @@ import {
   canUseAgentKind,
 } from "./agent-session.guard";
 import {
-  requireAgentFactory,
   requireAgentKind,
   resolveAgentKindFloor,
   resolveAgentKindFloors,
@@ -73,11 +71,9 @@ export const createAgentSessionRoute = contractOS.agent.sessions.create
 export const getAgentSessionRoute = contractOS.agent.sessions.get
   .use(resolveCaller)
   .use(agentSessionGuard())
-  .handler(async (opts) => {
+  .handler((opts) => {
     const { caller, service } = opts.context.agent;
-    const detail = await service.getSession(caller, opts.input);
-    if (!detail) throw opts.errors.NOT_FOUND();
-    return detail;
+    return withORPCErrors(() => service.getSession(caller, opts.input));
   });
 
 export const deleteAgentSessionRoute = contractOS.agent.sessions.delete
@@ -85,8 +81,7 @@ export const deleteAgentSessionRoute = contractOS.agent.sessions.delete
   .use(agentSessionGuard())
   .handler(async (opts) => {
     const { caller, service } = opts.context.agent;
-    const deleted = await service.deleteSession(caller, opts.input);
-    if (!deleted) throw opts.errors.NOT_FOUND();
+    await withORPCErrors(() => service.deleteSession(caller, opts.input));
     return { sessionId: opts.input.sessionId };
   });
 
@@ -95,102 +90,34 @@ export const updateAgentSessionSettingsRoute = contractOS.agent.sessions[
 ]
   .use(resolveCaller)
   .use(agentSessionGuard())
-  .handler(async (opts) => {
+  .handler((opts) => {
     const { caller, service } = opts.context.agent;
-    const detail = await service.updateSettings(caller, opts.input);
-    if (!detail) throw opts.errors.NOT_FOUND();
-    return detail;
+    const { kind: _kind, ...input } = opts.input;
+    return withORPCErrors(() => service.updateSettings(caller, input));
   });
 
-/**
- * The durable stream stays open for the run's whole life; a chat request ends at that turn's
- * `run:end`, which `runTurn` always emits after any `error`.
- */
-const stillAwaiting = async function* (
-  resolved: Extract<AgentWireEvent, { type: "approval:resolved" }>
-): AsyncGenerator<AgentWireEvent, void, void> {
-  yield resolved;
-  yield { type: "run:end", reason: "awaiting_approval" };
-};
-
-const oneTurn = async function* (
-  events: AsyncIterable<AgentWireEvent>
-): AsyncGenerator<AgentWireEvent, void, void> {
-  for await (const event of events) {
-    yield event;
-    if (event.type === "run:end") return;
-  }
-};
-
-export const chatAgentRoute = contractOS.agent.sessions.chat
+export const submitAgentMessageRoute = contractOS.agent.sessions.submit
   .use(resolveCaller)
   .use(agentSessionGuard())
-  .handler(async (opts) => {
+  .handler((opts) => {
     const { caller, service } = opts.context.agent;
+    return withORPCErrors(() => service.submit(caller, opts.input));
+  });
 
-    const { action } = opts.input;
-    let cursor;
-    if (action.type === "prompt") {
-      cursor = await withORPCErrors(() =>
-        service.prompt(caller, {
-          sessionId: opts.input.sessionId,
-          text: action.text,
-          attachments: action.attachments,
-        })
-      );
-    } else if (action.type === "command") {
-      const capabilities = await service.listCapabilities();
-      if (
-        !capabilities.commands.some((command) => command.name === action.name)
-      ) {
-        throw opts.errors.BAD_REQUEST({
-          message: `Unknown agent command: /${action.name}`,
-        });
-      }
-      cursor = await withORPCErrors(() =>
-        service.prompt(caller, {
-          sessionId: opts.input.sessionId,
-          text: action.text,
-          template: { name: action.name, args: action.args },
-          attachments: action.attachments,
-        })
-      );
-    } else if (action.type === "approve") {
-      const approval = await withORPCErrors(() =>
-        service.approve(caller, {
-          sessionId: opts.input.sessionId,
-          toolCallId: action.toolCallId,
-          approved: action.approved,
-          comment: action.comment,
-        })
-      );
-      if (!approval) throw opts.errors.NOT_FOUND();
-      // Other calls of the batch still wait: the decision is recorded, no turn runs, and the
-      // session is still awaiting the operator.
-      if (!approval.cursor) {
-        return stillAwaiting({
-          type: "approval:resolved",
-          toolCallId: action.toolCallId,
-          approved: action.approved,
-          comment: action.comment,
-        });
-      }
-      cursor = approval.cursor;
-    } else {
-      cursor = await service.attach(caller, {
-        sessionId: opts.input.sessionId,
-      });
-    }
-    if (!cursor) throw opts.errors.NOT_FOUND();
+export const continueAgentRunRoute = contractOS.agent.sessions.continue
+  .use(resolveCaller)
+  .use(agentSessionGuard())
+  .handler((opts) => {
+    const { caller, service } = opts.context.agent;
+    return withORPCErrors(() => service.continue(caller, opts.input));
+  });
 
-    return oneTurn(
-      service.stream(caller, {
-        sessionId: opts.input.sessionId,
-        runId: cursor.runId,
-        startIndex: cursor.startIndex,
-        deltaStartIndex: cursor.deltaStartIndex,
-      })
-    );
+export const followAgentEventsRoute = contractOS.agent.sessions.events
+  .use(resolveCaller)
+  .use(agentSessionGuard())
+  .handler((opts) => {
+    const { caller, service } = opts.context.agent;
+    return service.events(caller, opts.input, opts.signal);
   });
 
 export const abortAgentRoute = contractOS.agent.sessions.abort
@@ -198,7 +125,8 @@ export const abortAgentRoute = contractOS.agent.sessions.abort
   .use(agentSessionGuard())
   .handler(async (opts) => {
     const { caller, service } = opts.context.agent;
-    return { aborted: await service.abort(caller, opts.input) };
+    await withORPCErrors(() => service.abort(caller, opts.input));
+    return { sessionId: opts.input.sessionId };
   });
 
 export const approveAgentToolRoute = contractOS.agent.sessions.approve
@@ -206,14 +134,11 @@ export const approveAgentToolRoute = contractOS.agent.sessions.approve
   .use(agentSessionGuard())
   .handler(async (opts) => {
     const { caller, service } = opts.context.agent;
-    const approval = await withORPCErrors(() =>
-      service.approve(caller, opts.input)
+    const { approved, comment, sessionId, toolCallId } = opts.input;
+    await withORPCErrors(() =>
+      service.approve(caller, { sessionId, toolCallId, approved, comment })
     );
-    if (!approval) throw opts.errors.NOT_FOUND();
-    return {
-      toolCallId: opts.input.toolCallId,
-      approved: opts.input.approved,
-    };
+    return { toolCallId, approved };
   });
 
 export const compactAgentSessionRoute = contractOS.agent.sessions.compact
@@ -221,33 +146,24 @@ export const compactAgentSessionRoute = contractOS.agent.sessions.compact
   .use(agentSessionGuard())
   .handler(async (opts) => {
     const { caller, service } = opts.context.agent;
-    const result = await withORPCErrors(() =>
-      service.compact(caller, opts.input)
-    );
-    if (!result) throw opts.errors.NOT_FOUND();
-    return result;
+    await withORPCErrors(() => service.compact(caller, opts.input));
+    return { sessionId: opts.input.sessionId };
   });
 
-export const navigateAgentSessionRoute = contractOS.agent.sessions.navigate
+export const rewindAgentSessionRoute = contractOS.agent.sessions.rewind
   .use(resolveCaller)
   .use(agentSessionGuard())
-  .handler(async (opts) => {
+  .handler((opts) => {
     const { caller, service } = opts.context.agent;
-    const detail = await withORPCErrors(() =>
-      service.navigate(caller, opts.input)
-    );
-    if (!detail) throw opts.errors.NOT_FOUND();
-    return detail;
+    return withORPCErrors(() => service.rewind(caller, opts.input));
   });
 
 export const forkAgentSessionRoute = contractOS.agent.sessions.fork
   .use(resolveCaller)
   .use(agentSessionGuard())
-  .handler(async (opts) => {
+  .handler((opts) => {
     const { caller, service } = opts.context.agent;
-    const detail = await withORPCErrors(() => service.fork(caller, opts.input));
-    if (!detail) throw opts.errors.NOT_FOUND();
-    return detail;
+    return withORPCErrors(() => service.fork(caller, opts.input));
   });
 
 /** No kind to resolve: the standing is the caller's own, so only the caller floor applies. */
@@ -255,8 +171,9 @@ export const getAgentUsageRoute = contractOS.agent.usage.me
   .use(resolveCaller)
   .handler(async (opts) => {
     const caller = agentCallerOf(opts.context, opts.errors);
-    const usage = await requireAgentFactory(opts.context).createUsage();
-    return await usage.standing(caller);
+    // The quota's model catalogue stays out of the boot path.
+    const { readAgentUsageStanding } = await import("@chia/agent-host/quota");
+    return readAgentUsageStanding(opts.context.db, caller);
   });
 
 export const listAgentModelsRoute = contractOS.agent.models.list
@@ -279,11 +196,13 @@ export const agentRouter = contractOS.agent.router({
     get: getAgentSessionRoute,
     delete: deleteAgentSessionRoute,
     "settings:update": updateAgentSessionSettingsRoute,
-    chat: chatAgentRoute,
+    submit: submitAgentMessageRoute,
+    continue: continueAgentRunRoute,
+    events: followAgentEventsRoute,
     abort: abortAgentRoute,
     approve: approveAgentToolRoute,
     compact: compactAgentSessionRoute,
-    navigate: navigateAgentSessionRoute,
+    rewind: rewindAgentSessionRoute,
     fork: forkAgentSessionRoute,
   },
   models: {

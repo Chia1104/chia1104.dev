@@ -1,8 +1,8 @@
 import type { PromptTemplate } from "@chia/agent-runtime/prompts";
 
 /**
- * Dashboard slash commands. `$1`, `$2`, `$ARGUMENTS` are substituted by Pi's
- * `formatPromptTemplateInvocation`; argument order is the UI contract.
+ * Dashboard slash commands. `$1`, `$2` and `$ARGUMENTS` stand for what was typed after the
+ * name; argument order is the UI contract.
  */
 
 const template = (
@@ -102,3 +102,14 @@ export const writingPromptTemplates: PromptTemplate[] = [
   rewriteSectionTemplate,
   factCheckTemplate,
 ];
+
+/** The prompt a slash command stands for; `undefined` for a name that is none of them. */
+export const expandCommand = (
+  name: string,
+  args: readonly string[]
+): string | undefined =>
+  writingPromptTemplates
+    .find((candidate) => candidate.name === name)
+    ?.content.replace(/\$(ARGUMENTS|\d+)/g, (_match, key: string) =>
+      key === "ARGUMENTS" ? args.join(" ") : (args[Number(key) - 1] ?? "")
+    );

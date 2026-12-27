@@ -35,3 +35,14 @@ export const mergeLabels = (
         },
       }
     : defaultAgentLabels;
+
+/** What a run that failed says: its reason in the reader's words, never the provider's. */
+export const errorHeadlineOf = (
+  labels: AgentLabels,
+  code: string | undefined
+): string => {
+  const headlines: Record<string, string> = labels.errorHeadlines;
+  return code !== undefined && Object.hasOwn(headlines, code)
+    ? (headlines[code] ?? labels.errorFallback)
+    : labels.errorFallback;
+};

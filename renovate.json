@@ -50,8 +50,8 @@
       "matchPackageNames": ["ai", "@ai-sdk/**"]
     },
     {
-      "groupName": "pi",
-      "matchPackageNames": ["@earendil-works/**", "typebox"]
+      "groupName": "motoko",
+      "matchPackageNames": ["@chia1104/motoko-*", "@earendil-works/**"]
     },
     {
       "groupName": "orpc",

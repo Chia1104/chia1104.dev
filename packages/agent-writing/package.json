@@ -17,14 +17,6 @@
       "types": "./src/config.ts",
       "default": "./src/config.ts"
     },
-    "./policy": {
-      "types": "./src/policy.ts",
-      "default": "./src/policy.ts"
-    },
-    "./runtime": {
-      "types": "./src/runtime.ts",
-      "default": "./src/runtime.ts"
-    },
     "./draft/pg-draft-store": {
       "types": "./src/draft/pg-draft-store.ts",
       "default": "./src/draft/pg-draft-store.ts"
@@ -41,13 +33,21 @@
       "types": "./src/prompts/templates.ts",
       "default": "./src/prompts/templates.ts"
     },
-    "./tools/tool-set": {
-      "types": "./src/tools/tool-set.ts",
-      "default": "./src/tools/tool-set.ts"
-    },
     "./tools/registry": {
       "types": "./src/tools/registry.ts",
       "default": "./src/tools/registry.ts"
+    },
+    "./agent": {
+      "types": "./src/agent.ts",
+      "default": "./src/agent.ts"
+    },
+    "./message": {
+      "types": "./src/message.ts",
+      "default": "./src/message.ts"
+    },
+    "./prompts/system": {
+      "types": "./src/prompts/system.ts",
+      "default": "./src/prompts/system.ts"
     }
   },
   "scripts": {
@@ -64,12 +64,15 @@
     "@chia/db": "workspace:*",
     "@chia/observability": "workspace:*",
     "@chia/utils": "workspace:*",
+    "@chia1104/motoko-core": "catalog:agent",
+    "@chia1104/motoko-wire": "catalog:agent",
     "diff": "catalog:",
     "es-toolkit": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@chia/test": "workspace:*",
+    "@chia1104/motoko-durable": "catalog:agent",
     "@chiastack/tsconfig": "catalog:chiastack",
     "@earendil-works/pi-ai": "catalog:agent",
     "@types/node": "catalog:",

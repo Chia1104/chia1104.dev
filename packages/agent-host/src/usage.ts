@@ -1,9 +1,8 @@
+import { totalsOf } from "@chia1104/motoko-core";
+
 import { AgentProvider } from "@chia/agent-runtime/models";
 import type { AgentCredentials } from "@chia/agent-runtime/models";
-import type {
-  AgentModelUsage,
-  AgentUsageListener,
-} from "@chia/agent-runtime/types";
+import type { AgentModelUsage } from "@chia/agent-runtime/types";
 import type { DB } from "@chia/db/client";
 import { insertAgentUsage } from "@chia/db/repos/agent/usage";
 import { AgentCredentialSource } from "@chia/db/schema";
@@ -54,8 +53,6 @@ export const credentialSourceOf = (
 export interface RecordAgentUsageInput extends AgentModelUsage {
   userId: string;
   sessionId?: string | null;
-  runId?: string | null;
-  entryId?: string | null;
   kind: string;
   source: AgentUsageSource;
   credentialSource: AgentCredentialSource;
@@ -70,14 +67,14 @@ export const recordAgentUsage = async (
   db: DB,
   input: RecordAgentUsageInput
 ): Promise<void> => {
-  const { usage } = input;
-  if (usage.totalTokens === 0 && usage.cost.total === 0) return;
+  const usage = totalsOf(input.usage);
+  const tokens =
+    usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+  if (tokens === 0 && usage.cost === 0) return;
   try {
     await insertAgentUsage(db, {
       userId: input.userId,
       sessionId: input.sessionId,
-      runId: input.runId,
-      entryId: input.entryId,
       kind: input.kind,
       source: input.source,
       providerId: input.providerId,
@@ -87,8 +84,7 @@ export const recordAgentUsage = async (
       output: usage.output,
       cacheRead: usage.cacheRead,
       cacheWrite: usage.cacheWrite,
-      reasoning: usage.reasoning ?? null,
-      costMicros: costToMicros(usage.cost.total),
+      costMicros: costToMicros(usage.cost),
     });
   } catch (error) {
     // Best-effort: the call already happened; losing its row errs in the user's favor.
@@ -99,33 +95,3 @@ export const recordAgentUsage = async (
     });
   }
 };
-
-/**
- * Meters every call on a session's tree (turns, compaction, branch summaries) against the key it
- * ran on. `db` must outlive any transaction the work runs in: a call that is rolled back was
- * still billed.
- */
-export const sessionUsageListener =
-  (
-    db: DB,
-    session: {
-      userId: string;
-      sessionId: string;
-      kind: string;
-      runId?: string;
-      /** The keys the call for `source` ran on; a task pinned to a house model carries none. */
-      credentialsFor: (source: AgentUsageSource) => AgentCredentials;
-    }
-  ): AgentUsageListener =>
-  (report) =>
-    recordAgentUsage(db, {
-      userId: session.userId,
-      sessionId: session.sessionId,
-      runId: session.runId,
-      kind: session.kind,
-      credentialSource: credentialSourceOf(
-        session.credentialsFor(report.source),
-        report.providerId
-      ),
-      ...report,
-    });

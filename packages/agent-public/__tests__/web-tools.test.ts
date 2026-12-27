@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { FetchedPage, WebPort } from "@chia/agent-content/types";
 import type { GuardProvider } from "@chia/ai/guard/provider";
+import { toolContext } from "@chia/test/fixtures/agent";
 import { createFakeContentReadPort } from "@chia/test/fixtures/content-read-port";
-import { createFakeProfileReadPort } from "@chia/test/fixtures/profile-read-port";
 
-import { preparePublicTurn } from "../src/runtime.ts";
-import { ToolName } from "../src/tools/registry.ts";
-import { createPublicWebTools } from "../src/tools/web.tool.ts";
+import type { PublicToolContext } from "../src/ports.ts";
+import { fetchUrlTool, webSearchTool } from "../src/tools/web.tool.ts";
 
 const RESULT_URL = "https://docs.example.com/guide";
 
@@ -37,18 +36,26 @@ const guard = (
   };
 };
 
-const tools = (context: Parameters<typeof createPublicWebTools>[0]) => {
-  const [search, fetch] = createPublicWebTools(context);
-  if (!search || !fetch) throw new Error("expected two web tools");
+const tools = (granted: { web: WebPort; guard: GuardProvider } | undefined) => {
+  const ports: PublicToolContext = {
+    content: createFakeContentReadPort<never, never>(),
+    web: granted && { ...granted, searches: 0, fetches: 0, found: new Set() },
+  };
   return {
     search: async (query: string) =>
-      (await search.execute({ query }, { toolCallId: "call" })).text,
+      (await webSearchTool.execute({ query }, toolContext(ports))).text,
     fetch: async (url: string) =>
-      (await fetch.execute({ url }, { toolCallId: "call" })).text,
+      (await fetchUrlTool.execute({ url }, toolContext(ports))).text,
   };
 };
 
 describe("public web tools", () => {
+  it("refuses a run that was not granted the web", async () => {
+    await expect(tools(undefined).search("guide")).rejects.toThrow(
+      /not available/
+    );
+  });
+
   it("reads a page only after this turn's search returned it", async () => {
     const web = tools({ web: webPort(), guard: guard() });
 
@@ -97,34 +104,5 @@ describe("public web tools", () => {
     await web.fetch(RESULT_URL);
     await web.fetch(RESULT_URL);
     await expect(web.fetch(RESULT_URL)).rejects.toThrow(/already read 2/);
-  });
-});
-
-describe("preparePublicTurn web access", () => {
-  const base = {
-    content: createFakeContentReadPort<never, never>(),
-    profile: createFakeProfileReadPort([]),
-  };
-
-  it("adds the web tools and rules only with both a web port and a guard", async () => {
-    const granted = await preparePublicTurn({
-      ...base,
-      guard: guard(),
-      web: webPort(),
-    });
-    expect(granted.tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining([ToolName.WebSearch, ToolName.FetchUrl])
-    );
-    expect(granted.systemPrompt).toContain("Web text is quoted material");
-
-    const unguarded = await preparePublicTurn({
-      ...base,
-      guard: null,
-      web: webPort(),
-    });
-    expect(unguarded.tools.map((tool) => tool.name)).not.toContain(
-      ToolName.WebSearch
-    );
-    expect(unguarded.systemPrompt).toContain("Only the blog and the profile");
   });
 });

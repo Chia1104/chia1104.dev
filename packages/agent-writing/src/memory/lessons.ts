@@ -1,8 +1,9 @@
+import type { MotokoEvent } from "@chia1104/motoko-wire";
 import { structuredPatch } from "diff";
 import * as z from "zod";
 
+import { agentMessageDetailsSchema } from "@chia/agent-runtime/attachment";
 import { xmlBlock } from "@chia/agent-runtime/prompts";
-import type { SessionEntry } from "@chia/agent-runtime/session/entries";
 import { FeedDraftAuthor } from "@chia/db/schema";
 import type { FeedDraftSnapshot } from "@chia/db/schema";
 import { Locale } from "@chia/db/types";
@@ -35,95 +36,57 @@ export interface OperatorExchangeTurn {
 }
 
 /**
- * The active branch, root first, through compaction entries. `walkBranch` stops at the newest
- * compaction because the model's context starts there; extraction wants the operator's earlier
- * corrections too, and reads them from the raw entries rather than a compaction summary.
+ * What came after the cursor the last extraction read up to, preceded by the assistant message
+ * before that point so the first correction shows what it corrected. A cursor the session does
+ * not hold (a rewind replaced the conversation) reads it whole.
  */
-export const wholeBranch = (
-  entries: readonly SessionEntry[],
-  leafId: string | null
-): SessionEntry[] => {
-  if (!leafId) return [];
-  const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const path: SessionEntry[] = [];
-  const seen = new Set<string>();
-  let cursor: string | null = leafId;
-  while (cursor && !seen.has(cursor)) {
-    seen.add(cursor);
-    const entry = byId.get(cursor);
-    if (!entry) break;
-    path.push(entry);
-    cursor = entry.parentId;
-  }
-  return path.reverse();
-};
-
-const isAssistantMessage = (entry: SessionEntry) =>
-  entry.type === "message" && entry.message.role === "assistant";
-
-/**
- * What came after the entry the last extraction read up to, preceded by the assistant message
- * before that point so the first correction shows what it corrected. An `afterId` that is not
- * on the branch (the leaf moved to another branch) reads the whole branch.
- */
-export const branchSince = (
-  branch: readonly SessionEntry[],
-  afterId: string | null
-): SessionEntry[] => {
-  if (!afterId) return [...branch];
-  const index = branch.findIndex((entry) => entry.id === afterId);
-  if (index === -1) return [...branch];
-  const rest = branch.slice(index + 1);
-  if (rest.length === 0) return [];
-  for (let cursor = index; cursor >= 0; cursor--) {
-    const entry = branch[cursor];
-    if (entry && isAssistantMessage(entry)) return [entry, ...rest];
-  }
-  return rest;
-};
-
-const textOf = (
-  content: string | { type: string; text?: string }[]
-): string => {
-  if (!Array.isArray(content)) return content;
-  return content
-    .filter((block) => block.type === "text")
-    .map((block) => block.text ?? "")
-    .join("\n");
+export const eventsSince = (
+  items: readonly { cursor: string; event: MotokoEvent }[],
+  cursor: string | null
+): MotokoEvent[] => {
+  const events = items.map((item) => item.event);
+  const read = cursor
+    ? items.findLastIndex((item) => item.cursor === cursor)
+    : -1;
+  const rest = events.slice(read + 1);
+  if (read === -1 || rest.length === 0) return rest;
+  const before = events
+    .slice(0, read + 1)
+    .findLast((event) => event.type === "assistant:end");
+  return before ? [before, ...rest] : rest;
 };
 
 /**
- * Only the operator's own messages, their comments on the calls they declined, and the
- * assistant's prose. Tool results, thinking and tool calls are dropped, so nothing a web page
- * said can become a lesson; so is the rendered attachment block, which quotes drafts and reader
- * reports rather than the operator.
+ * Only the operator's own words, their comments on the calls they declined, and the assistant's
+ * prose. Tool results, thinking and tool calls are dropped, so nothing a web page said can
+ * become a lesson; so is the context a message carried, which quotes drafts and reader reports
+ * rather than the operator.
  */
 export const collectOperatorExchange = (
-  entries: readonly SessionEntry[]
+  events: readonly MotokoEvent[]
 ): OperatorExchangeTurn[] => {
   const turns: OperatorExchangeTurn[] = [];
-  for (const entry of entries) {
-    if (entry.type !== "message") continue;
-    const message = entry.message;
-    if (message.role === "user") {
-      // The runtime persists the rendered attachment block as the first content part.
-      const attached =
-        (entry.attachments?.length ?? 0) > 0 && Array.isArray(message.content);
-      const text = textOf(
-        attached ? message.content.slice(1) : message.content
-      ).trim();
-      if (text) turns.push({ role: "operator", text });
-    } else if (message.role === "assistant") {
-      const text = textOf(message.content).trim();
+  const asked = new Map<string, string>();
+  for (const event of events) {
+    if (event.type === "user") {
+      const typed =
+        agentMessageDetailsSchema.safeParse(event.details).data?.text ??
+        event.text;
+      if (typed.trim()) turns.push({ role: "operator", text: typed.trim() });
+    } else if (event.type === "assistant:end") {
+      const text = event.text.trim();
       if (text) turns.push({ role: "assistant", text });
+    } else if (event.type === "approval:request") {
+      asked.set(event.toolCallId, event.toolName);
     } else if (
-      message.role === "toolResult" &&
-      "declined" in message &&
-      message.declined.comment
+      event.type === "approval:resolved" &&
+      !event.approved &&
+      event.comment
     ) {
+      const tool = asked.get(event.toolCallId) ?? "a tool call";
       turns.push({
         role: "operator",
-        text: `Declined \`${message.toolName}\`: ${message.declined.comment}`,
+        text: `Declined \`${tool}\`: ${event.comment}`,
       });
     }
   }

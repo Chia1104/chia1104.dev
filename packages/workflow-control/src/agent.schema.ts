@@ -1,22 +1,19 @@
 import * as z from "zod";
 
-import { ApprovalVerdict } from "@chia/agent-runtime/types";
-import { agentAttachmentInputSchema } from "@chia/agent-runtime/wire/schema";
 import type { KeyId } from "@chia/ai/provider";
 
 /**
- * The payloads that cross the service/workflow boundary for an agent turn. Zod only: the
- * oRPC contracts reach this module, and through them the browser, so nothing here may
- * import the workflow SDK. The hook itself lives in `agent.hooks.ts`.
+ * What crosses the service/workflow boundary for an agent session. Zod only: the oRPC contracts
+ * reach this module, and through them the browser, so nothing here may import the workflow SDK.
  */
 
 /**
  * Caller-supplied keys, still encrypted, one per `KeyId`.
  *
- * RSA ciphertext from `encodeApiKey`; decrypted only inside the turn step
+ * RSA ciphertext from `encodeApiKey`; decrypted only inside the session step
  * with `AI_AUTH_PRIVATE_KEY`. The workflow backend journals everything that
  * crosses this boundary, so plaintext here would be a secret at rest.
- * Absent means the turn runs on the house gateway account.
+ * Absent means the session runs on the house gateway account.
  */
 export const encryptedAgentCredentialsSchema = z.object({
   openai: z.string().optional(),
@@ -28,39 +25,19 @@ export type EncryptedAgentCredentials = z.infer<
   typeof encryptedAgentCredentialsSchema
 >;
 
-/** The answers to the gated calls a turn stopped on, which the next turn resumes. */
-export const agentTurnResumeSchema = z.object({
-  interruptedRunId: z.string(),
-  decisions: z
-    .array(
-      z.object({
-        toolCallId: z.string(),
-        verdict: z.enum(ApprovalVerdict),
-        comment: z.string().optional(),
-      })
-    )
-    .min(1),
+/** Drives a session's work in Motoko until it has none left. */
+export const agentSessionStartSchema = z.object({
+  /** The `agent.session` id; the row names the conversation. */
+  sessionId: z.string(),
+  /** The keys the caller sent with what gave the session work. */
+  credentials: encryptedAgentCredentialsSchema.optional(),
+  /** The session's first message, for a session that has no title yet. */
+  titleFrom: z.string().optional(),
+  /**
+   * Set by a stop, to the running mark of the run it stops. That run has a driver, which ends it
+   * and keeps what was streamed; this one takes over only if the mark is still there after a while.
+   */
+  stalledSince: z.iso.datetime().optional(),
 });
 
-/** One turn's input: an operator prompt, or the answers that resume a stopped turn. */
-export const agentMessagePayloadSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("prompt"),
-    text: z.string(),
-    template: z
-      .object({ name: z.string(), args: z.array(z.string()).optional() })
-      .optional(),
-    attachments: z.array(agentAttachmentInputSchema).optional(),
-    credentials: encryptedAgentCredentialsSchema.optional(),
-  }),
-  z.object({
-    type: z.literal("resume"),
-    resume: agentTurnResumeSchema,
-    credentials: encryptedAgentCredentialsSchema.optional(),
-  }),
-]);
-
-export type AgentMessagePayload = z.infer<typeof agentMessagePayloadSchema>;
-
-/** Aborts the turn a run is executing; `reason` is recorded in the run's event log. */
-export const agentAbortPayloadSchema = z.object({ reason: z.string() });
+export type AgentSessionStart = z.infer<typeof agentSessionStartSchema>;

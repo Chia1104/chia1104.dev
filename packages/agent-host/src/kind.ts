@@ -1,35 +1,30 @@
+import type { AgentDefinition, ToolSelection } from "@chia1104/motoko-core";
+import type { DurableRuntime } from "@chia1104/motoko-durable";
 import type * as z from "zod";
 
 import type { PostFeedType } from "@chia/agent-content/types";
+import type { AgentAttachmentInput } from "@chia/agent-runtime/attachment";
+import type { AgentMessageInput } from "@chia/agent-runtime/message";
 import type {
-  AgentModel,
   AgentModelAccess,
-  AgentModels,
   AgentModelInfo,
   AgentModelRef,
 } from "@chia/agent-runtime/models";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
-import type { AgentTurnPlan } from "@chia/agent-runtime/turn";
-import type {
-  AgentPolicy,
-  AgentSessionDefaults,
-  AgentSessionSettings,
-  AgentTurnExecution,
-} from "@chia/agent-runtime/types";
-import type { AgentAttachmentInput } from "@chia/agent-runtime/wire/schema";
+import type { AgentSessionDefaults } from "@chia/agent-runtime/types";
 import type { CallerTier } from "@chia/auth/tier";
 import type { DB } from "@chia/db/client";
 import type { AgentSession } from "@chia/db/schema";
 import type { Locale } from "@chia/db/types";
 import type { ServiceContext } from "@chia/service-kit/context";
 import type { Caller } from "@chia/service-kit/policies/caller.policy";
-import type { JsonObject } from "@chia/utils/json";
+
+import type { AgentRunLimits, AgentRuntimeOptions } from "./runtime";
 
 /**
- * What one agent kind contributes to the host. Generic session/turn machinery lives in
- * `packages/services`. A kind supplies the parts that differ: defaults, policy, models, operator
- * config and the 1:1 state row; {@link AgentKindExecutor} adds the turn. `defaults` and `config`
- * are the code's values; the operator overrides them in `agent.kind_config`.
+ * What one agent kind contributes to the host, in either process: {@link AgentKindAdmitter}
+ * adds what the API process does with a message, {@link AgentKindExecutor} what the workflow
+ * runs. `defaults` and `config` are the code's values; the operator overrides them in
+ * `agent.kind_config`.
  */
 export interface AgentKindDefinition<TState, TConfig extends object> {
   readonly kind: string;
@@ -42,7 +37,9 @@ export interface AgentKindDefinition<TState, TConfig extends object> {
    */
   readonly minTier: CallerTier;
   readonly defaults: AgentSessionDefaults;
-  readonly policy: AgentPolicy;
+  /** The agent without a run's instructions: its tools, their tiers and which need approval. */
+  readonly agent: AgentDefinition;
+  readonly limits: AgentRunLimits;
   /**
    * `access` is which keys the caller holds; `house` is the kind's effective default model,
    * the one the house pays for when the caller holds none.
@@ -55,35 +52,16 @@ export interface AgentKindDefinition<TState, TConfig extends object> {
       house: AgentModelRef
     ): void;
     list(access: AgentModelAccess, house: AgentModelRef): AgentModelInfo[];
-    /** Resolves an admitted pair on the caller's credential-bearing collection; throws like `assert`. */
-    resolve(
-      ref: AgentModelRef,
-      models: AgentModels,
-      access: AgentModelAccess,
-      house: AgentModelRef
-    ): AgentModel;
   };
   readonly config: AgentKindConfigDefinition<TConfig>;
-  capabilities(): AgentKindCapabilities;
+  readonly commands: AgentKindCapabilities["commands"];
+  readonly skills: AgentKindCapabilities["skills"];
   readonly state: AgentKindState<TState>;
 }
 
 /**
- * A kind as the workflow executes it. The kind builds its tools, prompts and ports for a turn;
- * the host resolves the model and supplies the session, events, usage and approvals.
- */
-export interface AgentKindExecutor<
-  TState,
-  TConfig extends object,
-> extends AgentKindDefinition<TState, TConfig> {
-  prepareTurn(
-    context: AgentTurnContext<TState, TConfig>
-  ): Promise<AgentPreparedTurn>;
-}
-
-/**
  * Operator preferences the dashboard may change without a deploy. Tool tiers, approval,
- * turn budget and the model allowlist stay in code. `schema` is sent to the dashboard as JSON
+ * run limits and the model allowlist stay in code. `schema` is sent to the dashboard as JSON
  * Schema, so a new field needs no contract change.
  */
 export interface AgentKindConfigDefinition<TConfig extends object> {
@@ -102,15 +80,23 @@ export interface AgentKindCapabilities {
   skills: { name: string; description: string }[];
 }
 
-/** The tools a kind lists, classified by the same policy that gates their calls. */
-export const toolCapabilities = (
-  specs: readonly ToolSpec[],
-  policy: AgentPolicy
-): AgentKindCapabilities["tools"] =>
-  specs.map((spec) => {
-    const { label, tier } = policy.toolInfo(spec.name);
-    return { name: spec.name, label, tier, description: spec.description };
-  });
+export const capabilitiesOf = ({
+  agent,
+  commands,
+  skills,
+}: Pick<
+  AgentKindDefinition<unknown, object>,
+  "agent" | "commands" | "skills"
+>): AgentKindCapabilities => ({
+  tools: agent.tools.map(({ name, label, tier, description }) => ({
+    name,
+    label,
+    tier,
+    description,
+  })),
+  commands,
+  skills,
+});
 
 export interface AgentKindCaller extends Caller {
   userId: string;
@@ -122,7 +108,6 @@ export interface AgentCreateSessionInput {
   model?: AgentModelRef;
   thinkingLevel?: string;
   autoApprove?: string[];
-  runtimeConfig?: JsonObject;
 }
 
 /** A shared draft the writing agent works on, as the contract's `drafts` field carries it. */
@@ -167,8 +152,8 @@ export interface AgentKindState<TState> {
   load(db: DB, sessionId: string): Promise<TState | null>;
   /**
    * Copies the kind's state of `sourceSessionId` onto the freshly forked `sessionId`. State
-   * is copied as it stands now: it is not versioned against the transcript, so a fork from an
-   * earlier entry still carries the current draft. Compensated like `create` when it throws.
+   * is copied as it stands now: it is not versioned against the conversation, so a fork from an
+   * earlier message still carries the current draft. Compensated like `create` when it throws.
    */
   fork(db: DB, sourceSessionId: string, sessionId: string): Promise<void>;
   /**
@@ -180,36 +165,65 @@ export interface AgentKindState<TState> {
     sessionId: string,
     state: TState
   ): Promise<{ drafts?: AgentDraftPayload[]; state?: unknown }>;
-  /**
-   * Admits a prompt's attachments before the turn is enqueued: refuses a type the kind does
-   * not take or a record the caller does not own, and records the rest against the session.
-   * A kind without it accepts no attachments.
-   */
-  attach?(
-    caller: AgentKindCaller,
-    db: DB,
-    sessionId: string,
-    attachments: readonly AgentAttachmentInput[]
-  ): Promise<void>;
 }
 
-/** What the turn step has resolved before the kind prepares the turn. */
-export interface AgentTurnContext<TState, TConfig extends object> {
+/** A message on its way into a session, once the caller may send it. */
+export interface AgentAdmissionContext<TState, TConfig extends object> {
+  caller: AgentKindCaller;
   db: DB;
   row: AgentSession;
   state: TState;
   config: TConfig;
-  settings: AgentSessionSettings;
-  /**
-   * The gated calls the operator approved that this turn runs, with the keys they were recorded
-   * under; empty for a turn started by a message.
-   */
-  approvedCalls: readonly { toolCallId: string; key: string }[];
+  text: string;
+  /** One of the kind's {@link AgentKindCapabilities.commands}, checked by the host. */
+  command?: { name: string; args: readonly string[] };
+  attachments: readonly AgentAttachmentInput[];
 }
 
-export interface AgentPreparedTurn extends AgentTurnPlan {
-  /** Runs once the turn has resolved, whatever its status. A throw fails the step. */
-  settle?: (execution: AgentTurnExecution) => Promise<void>;
+export interface AgentAdmission {
+  message: AgentMessageInput;
+  /** The tools the session may use from this message on; the agent's when absent. */
+  tools?: ToolSelection;
+  /** Runs once the session took the message, for what the kind records about it. */
+  delivered?(): Promise<void>;
+}
+
+/** A kind as the API process serves it. */
+export interface AgentKindAdmitter<
+  TState,
+  TConfig extends object,
+> extends AgentKindDefinition<TState, TConfig> {
+  /**
+   * Turns what the caller sent into what the model reads. Refuses an attachment the kind does
+   * not take or the caller does not own, and a message its guard flags.
+   */
+  admit(
+    context: AgentAdmissionContext<TState, TConfig>
+  ): Promise<AgentAdmission>;
+}
+
+/** What a step of the workflow has resolved before the kind prepares it. */
+export interface AgentRunContext<TConfig extends object> {
+  db: DB;
+  row: AgentSession;
+  config: TConfig;
+}
+
+export interface AgentPreparedRun {
+  openRuntime(options: AgentRuntimeOptions): DurableRuntime;
+  /**
+   * Runs once the step stopped, for the run's bookkeeping. `answered` is set when the run ended
+   * with an answer rather than failing, being stopped or waiting for the operator.
+   */
+  settle?(outcome: { answered: boolean }): Promise<void>;
+}
+
+/** A kind as the workflow executes it. */
+export interface AgentKindExecutor<
+  TState,
+  TConfig extends object,
+> extends AgentKindDefinition<TState, TConfig> {
+  prepareRun(context: AgentRunContext<TConfig>): Promise<AgentPreparedRun>;
 }
 
 /**
@@ -219,7 +233,7 @@ export interface AgentPreparedTurn extends AgentTurnPlan {
  */
 export interface AgentKindEntry {
   readonly minTier: CallerTier;
-  load(): Promise<AgentKindDefinition<unknown, object>>;
+  load(): Promise<AgentKindAdmitter<unknown, object>>;
 }
 
 /** Refuses a definition whose discriminator drifted from the key it was registered under. */

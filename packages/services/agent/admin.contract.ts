@@ -89,12 +89,6 @@ export const updateAgentKindAdminContract = oc
   )
   .output(agentKindAdminSchema);
 
-/** `"session"`: the task runs on the model of the session it serves. */
-const taskModelDefaultSchema = z.union([
-  agentModelRefSchema,
-  z.literal("session"),
-]);
-
 export const agentTaskParamsSchema = z.object({
   maxTokens: z.number().int().min(1).max(32_768),
   temperature: z.number().min(0).max(2),
@@ -109,25 +103,19 @@ export const agentTaskAdminSchema = z.object({
   /** The kind the task belongs to, or `null` for one every kind shares. */
   kind: z.string().nullable(),
   model: z.object({
-    default: taskModelDefaultSchema,
+    default: agentModelRefSchema,
     override: agentModelRefSchema.nullable(),
-    effective: taskModelDefaultSchema,
+    effective: agentModelRefSchema,
   }),
-  /** `null` for a task whose prompt is not the operator's to write (compaction uses Pi's own). */
-  prompt: z
-    .object({
-      default: z.string(),
-      override: z.string().nullable(),
-    })
-    .nullable(),
-  /** `null` for a task whose call Pi shapes itself (compaction, branch summary). */
-  params: z
-    .object({
-      default: agentTaskParamsSchema,
-      override: agentTaskParamsSchema.partial(),
-      effective: agentTaskParamsSchema,
-    })
-    .nullable(),
+  prompt: z.object({
+    default: z.string(),
+    override: z.string().nullable(),
+  }),
+  params: z.object({
+    default: agentTaskParamsSchema,
+    override: agentTaskParamsSchema.partial(),
+    effective: agentTaskParamsSchema,
+  }),
   updatedAt: z.number().nullable(),
 });
 

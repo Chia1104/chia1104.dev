@@ -1,7 +1,8 @@
+import { defineAgent } from "@chia1104/motoko-core";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
-import type { AgentKindDefinition } from "@chia/agent-host/kind";
+import type { AgentKindAdmitter } from "@chia/agent-host/kind";
 import { CallerTier } from "@chia/auth/tier";
 
 import { createAgentFactory } from "../agent.factory";
@@ -10,35 +11,30 @@ import { createAgentFactory } from "../agent.factory";
 const definitionOf = (
   kind: string,
   minTier: CallerTier = CallerTier.Root
-): AgentKindDefinition<unknown, object> => ({
+): AgentKindAdmitter<unknown, object> => ({
   kind,
   label: kind,
   description: "",
   minTier,
   defaults: { providerId: "house", modelId: "house-model" },
-  policy: { toolInfo: vi.fn(), requiresApproval: vi.fn(), summarize: vi.fn() },
-  models: { assert: vi.fn(), list: vi.fn(), resolve: vi.fn() },
+  agent: defineAgent({ kind, instructions: "", tools: [] }),
+  limits: { maxToolCalls: 1, maxTurns: 1, maxRunMs: 1 },
+  models: { assert: vi.fn(), list: vi.fn() },
   config: { schema: z.object({}), defaults: {} },
-  capabilities: vi.fn(),
+  commands: [],
+  skills: [],
   state: { create: vi.fn(), load: vi.fn(), fork: vi.fn(), detail: vi.fn() },
+  admit: vi.fn(),
 });
 
-const credentials = {
-  read: () => undefined,
-  decrypt: () => ({}),
-};
-const runs = {
-  get: vi.fn(),
-};
-
 const factoryOf = (
-  load: () => Promise<AgentKindDefinition<unknown, object>>,
+  load: () => Promise<AgentKindAdmitter<unknown, object>>,
   minTier: CallerTier = CallerTier.Root
 ) =>
   createAgentFactory({
     kinds: { writing: { minTier, load } },
-    credentials,
-    runs,
+    readCredentials: () => undefined,
+    openConversations: vi.fn(),
   });
 
 describe("createAgentFactory", () => {

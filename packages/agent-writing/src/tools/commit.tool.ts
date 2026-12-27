@@ -1,17 +1,11 @@
+import type { CheckContext, ToolContext } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { defineTool, jsonBlock } from "@chia/agent-runtime/tools";
-import type { ToolSpec } from "@chia/agent-runtime/tools";
-import type {
-  ToolCallRefusal,
-  ToolCallRequest,
-} from "@chia/agent-runtime/types";
+import { defineAgentTool, jsonBlock } from "@chia/agent-runtime/tools";
 
-import {
-  DraftNotFoundError,
-  languageMismatch,
-  localesOf,
-} from "../draft/operations.ts";
+import { languageMismatch, localesOf } from "../draft/operations.ts";
+import type { DraftStore } from "../ports.ts";
+import { WritingToolTier } from "../types.ts";
 import type { FeedDraft, WritingToolContext } from "../types.ts";
 
 import { ToolName } from "./registry.ts";
@@ -57,56 +51,51 @@ const metadataGapsOf = (draft: FeedDraft): string[] =>
     return missing.length > 0 ? [`${locale}: ${missing.join(", ")}`] : [];
   });
 
-const commitArgsSchema = z.object({
-  draftId: z.number().int(),
-  allowEmptyMetadata: z.boolean().optional(),
-});
-
 /**
- * Runs before the approval gate, so a commit that would fail or silently ship empty metadata
- * is refused without spending the operator's approval. The refusal reads like a tool error.
+ * The draft at the revision a commit names, once it can be applied. The operator approves the
+ * call as they see it, so a draft edited since is refused rather than committed unseen. Checked
+ * before the approval, and again when the approved call runs.
  */
-export const commitPreflight =
-  (context: WritingToolContext) =>
-  async (request: ToolCallRequest): Promise<ToolCallRefusal | undefined> => {
-    if (request.toolName !== ToolName.CommitDraft) return undefined;
-    const args = commitArgsSchema.safeParse(request.input);
-    if (!args.success) return undefined;
+const committableDraft = async (
+  store: Pick<DraftStore, "get">,
+  params: { draftId: number; revision: number; allowEmptyMetadata?: boolean }
+): Promise<FeedDraft> => {
+  const draft = await store.get(params.draftId);
+  if (draft.revision !== params.revision) {
+    throw new Error(
+      `Draft ${draft.id} is at revision ${draft.revision}, not ${params.revision}: it was edited since. Read it again before committing.`
+    );
+  }
+  const blocker = commitBlocker(draft);
+  if (blocker) throw new Error(blocker);
+  const gaps = metadataGapsOf(draft);
+  if (gaps.length > 0 && !params.allowEmptyMetadata) {
+    throw new Error(
+      `Metadata still empty — ${gaps.join("; ")}. Fill it with write_draft, or pass ` +
+        "`allowEmptyMetadata: true` and name the empty fields in `confirmation` so the " +
+        "operator approves knowingly."
+    );
+  }
+  return draft;
+};
 
-    let draft: FeedDraft;
-    try {
-      draft = await context.draft.get(args.data.draftId);
-    } catch (error) {
-      if (error instanceof DraftNotFoundError) {
-        return { reason: error.message };
-      }
-      throw error;
-    }
-
-    const blocker = commitBlocker(draft);
-    if (blocker) return { reason: blocker };
-
-    const gaps = metadataGapsOf(draft);
-    if (gaps.length > 0 && !args.data.allowEmptyMetadata) {
-      return {
-        reason:
-          `Metadata still empty — ${gaps.join("; ")}. Fill it with write_draft, or pass ` +
-          "`allowEmptyMetadata: true` and name the empty fields in `confirmation` so the " +
-          "operator approves knowingly.",
-      };
-    }
-    return undefined;
-  };
-
-export const commitDraftSpec = {
+export const commitDraftTool = defineAgentTool({
   name: ToolName.CommitDraft,
+  label: "Commit draft",
+  tier: WritingToolTier.Commit,
   description:
     "Apply a draft to the database as an UNPUBLISHED post (or update the post the draft is " +
-    "already bound to). Requires human approval. This does NOT publish; use `set_published` " +
-    "for that. Refused before approval while excerpt or description is empty for any " +
-    "locale, unless `allowEmptyMetadata` is set.",
+    "already bound to). Waits for the operator's approval, which covers exactly the `revision` " +
+    "you pass. This does NOT publish; use `set_published` for that. Refused before approval " +
+    "while excerpt or description is empty for any locale, unless `allowEmptyMetadata` is set.",
   parameters: z.object({
     draftId: DraftIdSchema,
+    revision: z
+      .number()
+      .int()
+      .describe(
+        "The draft's revision, as your last read or write of it reported. A draft edited since is refused."
+      ),
     confirmation: z
       .string()
       .min(1)
@@ -123,45 +112,37 @@ export const commitDraftSpec = {
       .optional(),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
+  async check(params, { ports }: CheckContext<WritingToolContext>) {
+    await committableDraft(ports.draft, params);
+  },
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
+    const draft = await committableDraft(ports.draft, params);
+    const metadataGaps = metadataGapsOf(draft);
 
-export const commitDraftTool = defineTool(
-  commitDraftSpec,
-  (context: WritingToolContext) =>
-    async (params, { toolCallId }) => {
-      const draft = await context.draft.get(params.draftId);
-      // The approved content when the operator decided on this call; otherwise what was just read.
-      const expectedHash =
-        context.approvedDraftHashes.get(toolCallId) ?? draft.contentHash;
+    const result = await ports.content.applyDraft({
+      draftId: draft.id,
+      expectedHash: draft.contentHash,
+      message: params.confirmation,
+    });
 
-      // The preflight ran before approval; the draft may have moved since, and the apply service
-      // rejects these too. Checking again keeps the error readable rather than an apply failure.
-      const blocker = commitBlocker(draft);
-      if (blocker) throw new Error(blocker);
-      const metadataGaps = metadataGapsOf(draft);
-
-      const result = await context.content.applyDraft({
+    return {
+      text:
+        `${result.created ? "Created" : "Updated"} feed ${result.feedId} at slug \`${result.slug}\`, ` +
+        `still unpublished.${metadataGaps.length > 0 ? `\n\nMetadata still empty — ${metadataGaps.join("; ")}.` : ""}\n\n${jsonBlock(result)}`,
+      details: {
+        ...result,
         draftId: draft.id,
-        expectedHash,
-        message: params.confirmation,
-      });
+        confirmation: params.confirmation,
+        metadataGaps,
+      },
+    };
+  },
+});
 
-      return {
-        text:
-          `${result.created ? "Created" : "Updated"} feed ${result.feedId} at slug \`${result.slug}\`, ` +
-          `still unpublished.${metadataGaps.length > 0 ? `\n\nMetadata still empty — ${metadataGaps.join("; ")}.` : ""}\n\n${jsonBlock(result)}`,
-        details: {
-          ...result,
-          draftId: draft.id,
-          confirmation: params.confirmation,
-          metadataGaps,
-        },
-      };
-    }
-);
-
-export const setPublishedSpec = {
+export const setPublishedTool = defineAgentTool({
   name: ToolName.SetPublished,
+  label: "Change published state",
+  tier: WritingToolTier.Commit,
   description:
     "Publish or unpublish a post. Requires human approval. Publishing makes the post publicly " +
     "visible and triggers reading-time, search-index and embedding jobs. A draft has to be " +
@@ -180,12 +161,8 @@ export const setPublishedSpec = {
       ),
   }),
   executionMode: "sequential",
-} satisfies ToolSpec;
-
-export const setPublishedTool = defineTool(
-  setPublishedSpec,
-  (context: WritingToolContext) => async (params) => {
-    const result = await context.content.setPublished({
+  async execute(params, { ports }: ToolContext<WritingToolContext>) {
+    const result = await ports.content.setPublished({
       feedId: params.feedId,
       published: params.published,
     });
@@ -198,5 +175,5 @@ export const setPublishedTool = defineTool(
           : ""),
       details: { ...result, confirmation: params.confirmation },
     };
-  }
-);
+  },
+});
