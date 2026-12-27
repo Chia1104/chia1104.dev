@@ -10,7 +10,7 @@ import { SHARED_READS } from "@chia/services/shared/shared-reads";
 import { env } from "../env";
 import {
   createORPCContext,
-  errorStatusMap,
+  errorStatuses,
   withErrorReporting,
 } from "../factories/orpc.factory";
 import { resolveCaller } from "../guards/caller.guard";
@@ -33,7 +33,7 @@ const isUntimedProcedure = (path: string): boolean =>
 
 /** Built once per process; holds no per-request state. */
 const handler = new RPCHandler(router, {
-  errorStatusMap,
+  errorStatuses,
   // GET is CSRF-safe only for reads that change nothing and ignore the caller's cookies.
   allowMethods: (method, _procedure, path) =>
     method === "GET"

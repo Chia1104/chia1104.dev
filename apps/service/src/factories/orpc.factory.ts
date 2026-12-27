@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/server";
+import { COMMON_ERROR_STATUSES, ORPCError } from "@orpc/server";
 import type { Context } from "hono";
 import * as z from "zod";
 
@@ -20,12 +20,12 @@ const config: ORPCConfig = {
 };
 
 /** QUOTA_EXCEEDED is the only AppError code outside oRPC's common codes. */
-export const errorStatusMap = {
-  ...COMMON_ERROR_STATUS_MAP,
+export const errorStatuses = {
+  ...COMMON_ERROR_STATUSES,
   QUOTA_EXCEEDED: 402,
 };
 
-const errorStatus = new Map<string, number>(Object.entries(errorStatusMap));
+const errorStatus = new Map<string, number>(Object.entries(errorStatuses));
 
 const errorData = z.looseObject({});
 

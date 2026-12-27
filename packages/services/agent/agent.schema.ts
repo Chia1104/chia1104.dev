@@ -31,7 +31,7 @@ export const agentModelInfoSchema = z.object({
 });
 
 /**
- * Quota refusal is not an oRPC common code; the RPC handler's `errorStatusMap` owns its
+ * Quota refusal is not an oRPC common code; the RPC handler's `errorStatuses` owns its
  * HTTP status. `resetAt` is when the week turns over.
  */
 export const agentQuotaExceededSchema = z.object({

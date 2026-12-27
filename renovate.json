@@ -120,6 +120,11 @@
       "matchPackageNames": ["@chiastack/**"]
     },
     {
+      "description": "0.13 imports drizzle-kit from its runtime entry, which breaks the workflow step bundle and ships drizzle-kit with service.",
+      "matchPackageNames": ["@paradedb/drizzle-paradedb"],
+      "allowedVersions": "<0.13.0"
+    },
+    {
       "description": "Pi is held. Tick the box on the Dependency Dashboard to open the PR.",
       "matchPackageNames": ["@earendil-works/**", "typebox"],
       "dependencyDashboardApproval": true
