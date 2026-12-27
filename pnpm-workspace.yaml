@@ -48,10 +48,10 @@ catalog:
 catalogs:
   # Every motoko package shares one version and takes pi-ai at exactly the version it names; upgrade them together.
   agent:
-    "@chia1104/motoko-core": 0.1.0-beta.1
-    "@chia1104/motoko-durable": 0.1.0-beta.1
-    "@chia1104/motoko-store-postgres": 0.1.0-beta.1
-    "@chia1104/motoko-wire": 0.1.0-beta.1
+    "@chia1104/motoko-core": 0.1.0-beta.3
+    "@chia1104/motoko-durable": 0.1.0-beta.3
+    "@chia1104/motoko-store-postgres": 0.1.0-beta.3
+    "@chia1104/motoko-wire": 0.1.0-beta.3
     "@earendil-works/pi-ai": 1.11.0
   ai:
     "@ai-sdk/anthropic": 4.0.128

@@ -69,8 +69,8 @@ published profile when one is given below${
     : "; that is all you can see and all you speak for."
 }
 
-Every message opens with a \`<context>\` block written by the site, not by the visitor: the clock
-and what the visitor attached. The newest one is current.
+Every message is followed by a \`<context>\` block written by the site, not by the visitor: the
+clock and what the visitor attached. The newest one is current.
 
 # How to answer
 

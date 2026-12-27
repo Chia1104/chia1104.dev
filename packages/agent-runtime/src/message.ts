@@ -8,7 +8,7 @@ import { xmlBlock } from "./prompts.ts";
 export interface AgentMessageInput {
   /** What the person typed, as clients show it and the title is made from it. */
   text: string;
-  /** What the model reads in place of `text`: a slash command, expanded. */
+  /** What the slash command in `text` asks for, expanded for the model. */
   prompt?: string;
   /** What the kind knows as the message arrives: the clock, draft state, the attachments' content. */
   context: string;
@@ -16,17 +16,18 @@ export interface AgentMessageInput {
 }
 
 /**
- * The message as the session stores it. Motoko's durable runtime keeps one text per input, so
- * the context goes ahead of the words in it, and `details` holds what clients see instead. The
- * context stays with its message, which keeps every request an extension of the one before it.
+ * The message as the session stores it. The model reads `context` after the words, with this
+ * message and in every later request; no client is shown it.
  */
 export const agentSubmission = (
   message: AgentMessageInput
-): Pick<SubmitInput, "text" | "details"> => ({
-  text: `${xmlBlock("context", message.context)}\n\n${message.prompt ?? message.text}`,
+): Pick<SubmitInput, "text" | "context" | "details"> => ({
+  text: message.text,
+  context: [
+    xmlBlock("context", message.context),
+    ...(message.prompt ? [xmlBlock("command", message.prompt)] : []),
+  ].join("\n\n"),
   details: asJsonObject(
-    JSON.parse(
-      JSON.stringify({ text: message.text, attachments: message.attachments })
-    )
+    JSON.parse(JSON.stringify({ attachments: message.attachments }))
   ),
 });

@@ -64,11 +64,26 @@ export const advanceAgentSessionStep = async (
 
 advanceAgentSessionStep.maxRetries = 10;
 
+type AgentEvents = typeof import("@chia/agent-runtime/events");
+
+/** A failed model request the run or the compaction outlives is a retry, not a failure. */
 const reportOf =
-  (sessionId: string) =>
+  (sessionId: string, { providerErrorKindOf }: AgentEvents) =>
   (report: DurableReport): void => {
     const context = { sessionId, kind: report.kind };
-    if ("error" in report) {
+    if (report.kind === "request_failed") {
+      const { attempt, error, gaveUp, model, purpose } = report;
+      const errorKind = providerErrorKindOf(error);
+      const request = { ...context, ...model, attempt, errorKind, purpose };
+      if (gaveUp && errorKind === AgentErrorKind.Provider) {
+        reportError(new Error(error), "Agent model request failed", request);
+      } else {
+        logger.warn(
+          { ...request, detail: error, gaveUp },
+          "Agent model request failed"
+        );
+      }
+    } else if ("error" in report) {
       reportError(report.error, "Motoko reported a failure", context);
     } else {
       logger.warn(context, "Motoko reported a problem");
@@ -85,13 +100,16 @@ const takeSteps = async (
   }
 };
 
-/** How the newest run ended, for the log: clients see its kind only. */
+/**
+ * How the newest run ended, for the log: clients see its kind only. A run a model request ended
+ * is logged with the provider's words by {@link reportOf}.
+ */
 const settledAs = async (
   runtime: DurableRuntime,
   { scope, sessionId: conversationId }: SessionRef,
-  sessionId: string
+  sessionId: string,
+  { errorKindOf }: AgentEvents
 ): Promise<{ answered: boolean }> => {
-  const { errorKindOf } = await import("@chia/agent-runtime/events");
   const events = runtime
     .get(scope.kind, scope.name)
     .session(conversationId)
@@ -101,9 +119,9 @@ const settledAs = async (
     if (event.type === "run:end") end = event;
   }
   const kind = end && errorKindOf(end);
-  if (end && kind) {
+  if (end && kind && end.code !== "model_error") {
     const context = { sessionId, kind, code: end.code };
-    if (kind === AgentErrorKind.Provider || kind === AgentErrorKind.Internal) {
+    if (kind === AgentErrorKind.Internal) {
       reportError(new Error(end.error), "Agent run failed", context);
     } else {
       logger.warn({ ...context, detail: end.error }, "Agent run failed");
@@ -116,7 +134,7 @@ const advanceSession = async ({
   compaction,
   credentials: encrypted,
   sessionId,
-  stalledSince,
+  stopsRunSince,
 }: Omit<AgentSessionStart, "titleFrom">): Promise<
   Exclude<AdvanceResult, { kind: "continue" }>
 > => {
@@ -126,8 +144,8 @@ const advanceSession = async ({
   if (!row) throw new FatalError(`Unknown agent session: ${sessionId}`);
   // The stopped run ended by itself, and a newer one has a driver of its own.
   if (
-    stalledSince !== undefined &&
-    row.runningSince?.toISOString() !== stalledSince
+    stopsRunSince !== undefined &&
+    row.runningSince?.toISOString() !== stopsRunSince
   ) {
     return { kind: "done" };
   }
@@ -140,11 +158,13 @@ const advanceSession = async ({
     { openAgentConversations },
     { admittedModels, conversationRef },
     { traceAgentRun },
+    agentEvents,
     { config, defaults },
   ] = await Promise.all([
     import("@chia/agent-host/conversations"),
     import("@chia/agent-host/runtime"),
     import("@chia/agent-runtime/telemetry"),
+    import("@chia/agent-runtime/events"),
     // Read per step, so an edit in the dashboard reaches the next one.
     loadKindConfig(db, definition),
   ]);
@@ -185,7 +205,7 @@ const advanceSession = async ({
         })
       );
     },
-    onReport: reportOf(sessionId),
+    onReport: reportOf(sessionId, agentEvents),
   });
   try {
     const ref = conversationRef(row);
@@ -195,7 +215,7 @@ const advanceSession = async ({
     const marked = row.runningSince !== null;
     await settle?.(
       next.kind === "done" && marked && !compaction
-        ? await settledAs(runtime, ref, sessionId)
+        ? await settledAs(runtime, ref, sessionId, agentEvents)
         : { answered: false }
     );
     if (next.kind !== "sleep" && marked) {

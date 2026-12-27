@@ -2,7 +2,7 @@
 
 > 狀態：as-built
 >
-> 最後更新：2026-12-27
+> 最後更新：2026-12-28
 >
 > English: [docs/agent-architecture.md](./agent-architecture.md)
 >
@@ -47,7 +47,7 @@ flowchart TB
 
 一個 kind 是 `@chia/agent-host` 裡的一份 `AgentKindDefinition`，依 process 擴充：
 
-- `AgentKindAdmitter`（`apps/service`）加上 `admit`：驗證附件、審查訊息，並把 kind 已知的資訊渲染成 model 讀到的文字。
+- `AgentKindAdmitter`（`apps/service`）加上 `admit`：驗證附件、審查訊息，並把 kind 已知的資訊渲染成隨訊息給 model 的 context。
 - `AgentKindExecutor`（`apps/workflow`）加上 `prepareRun`：以當下的 instructions 建立 agent、綁定 ports，並可回傳 `settle` 處理 kind 自己的紀錄。
 
 兩個 process 建立的是同一個 Motoko agent，因此 tools、labels 與 tiers 一致；只有 executor 的那份帶有 instructions 與 ports。
@@ -126,9 +126,9 @@ sequenceDiagram
 
 ### 接納
 
-`submit`、`approve`、`continue` 與 `compact` 通過同樣的檢查：每週 quota、caller 可用的 model，以及 running cap 的空位。Run 進行中或等待 operator 時不接受新訊息。Session 執行時的設定（model、thinking level、輪數上限、tools）隨每則訊息帶入，因此沒有指定 model 的 session 會採用 kind 當下的預設值。
+`submit`、`approve`、`continue` 與 `compact` 通過同樣的檢查：每週 quota、caller 可用的 model，以及 running cap 的空位。Run 進行中或等待 operator 時不接受新訊息。Session 執行時的設定（model、thinking level、輪數與 tool call 上限、tools）隨每則訊息帶入，因此沒有指定 model 的 session 會採用 kind 當下的預設值。
 
-訊息以兩份文字儲存。Model 讀到的是 operator 文字前面加上 `<context>…</context>`：時間、drafts 狀態、已保存的 memory 與 lessons，以及附件引述的內容。`details` 保存原文與帶 label 的附件，client 只會收到這一份。Context 跟著它的訊息留下來，所以每次 request 都是前一次的延伸，provider 的 prompt cache 能持續命中。穩定的文字（規則、skill index、approval posture、作者 profile）是 agent 的 instructions，每個 step 重新建立；Motoko 只把其中變動的部分送給 model。
+訊息照 operator 輸入的原文儲存，另帶一份只有 model 讀得到、排在原文之後的 `context`：先是 `<context>` 區塊（時間、drafts 狀態、已保存的 memory 與 lessons，以及附件引述的內容），slash command 再加上展開內容的 `<command>` 區塊。`details` 保存給 client 的帶 label 附件。Context 跟著它的訊息留下來，所以每次 request 都是前一次的延伸，provider 的 prompt cache 能持續命中。穩定的文字（規則、skill index、approval posture、作者 profile）是 agent 的 instructions，每個 step 重新建立；Motoko 只把其中變動的部分送給 model。
 
 `requestId` 讓 submission 具冪等性；重送同一個 id 也會重新啟動遺失的 driver。
 
@@ -138,13 +138,13 @@ sequenceDiagram
 
 Step 載入 row、kind 設定與 caller 的 keys，請 kind 執行 `prepareRun`，並記錄每次 request 的成本。Run 停止時交給 kind `settle`、把失敗原因寫入 log，並清除 running mark。Session title 在第一次 run 旁邊由獨立的 step 產生。
 
-Process 當掉時，它的 workflow run 會在 World 的 lease 到期後被接手。按下停止不需要等到那時：它啟動的 driver 會在數秒內接手。
+Process 當掉時，它的 workflow run 會在 World 的 lease 到期後被接手。按下停止不需要等到那時：它啟動的 driver 會在數秒內結束該 run。
 
 ### Run limits
 
 | Limit          | 達到時的結果                                         |
 | -------------- | ---------------------------------------------------- |
-| `maxToolCalls` | 拒絕後續 calls，並要求 model 以現有結果回答。        |
+| `maxToolCalls` | 後續 calls 不會執行，並要求 model 以現有結果回答。   |
 | `maxTurns`     | 超過這麼多輪 tool 後以 `budget_exhausted` 結束 run。 |
 | `maxRunMs`     | Requests 與 tool calls 累計達到此時間後結束 run。    |
 
@@ -156,13 +156,13 @@ Tool 是否需要 approval 由 agent policy 依 tier 決定。Gated call 先通�
 
 `commit_draft` 會指明要 commit 的 draft revision。Operator 核准的是該 revision，因此期間被修改過的 draft 在執行時會被拒絕，apply service 也會在 row lock 下再次檢查 content hash。
 
-`sessions.abort` 標記該 run 並通知正在推進它的 process，取消 provider request 與 tool 的 signal，並保留已串流的回覆。停止所啟動的 driver 只有在數秒後該 run 仍標記為執行中（代表原本的 driver 已死）時才會接手。
+`sessions.abort` 標記該 run 並通知正在推進它的 process，取消 provider request 與 tool 的 signal，並保留已串流的回覆。停止所啟動的 driver 會給進行中的 request 三秒自行結束該 run，之後才代為結束，因為原本的 driver 可能已死。它帶著所停止 run 的執行標記，所以較新的 run 會留給該 run 自己的 driver。
 
 ## 6. Events 與 streaming
 
 Session 顯示在畫面上時，client 持續以 `sessions.events` 追蹤。第一批是到目前為止的完整對話，之後都是即時事件，每批都帶有可供接續的 cursor。Events 是 Motoko 的（`@chia1104/motoko-wire`），client 以 `applyEvent` 折疊，歷史與即時事件走同一條路徑。
 
-`presentEvent` 是儲存事件與 client 之間的關卡：移除 provider、host 與 tool 的錯誤文字，失敗的 run 以 `AgentErrorKind` 作為 `code`；訊息顯示 operator 的原文，而不是 model 讀到的文字；tool `details` 會被截短。
+`presentEvent` 是儲存事件與 client 之間的關卡：Motoko 的 `publicEvent` 以自己的用語取代 provider、host 與 tool 的錯誤文字，失敗的 run 以 `AgentErrorKind` 作為 `code`，tool `details` 會被截短。Provider 的原文經由 driver 的 `onReport` 進入 log。
 
 即時事件透過 Postgres NOTIFY（`createPostgresLiveChannel`）從 `workflow` 傳到 `service`，通知送出期間累積的事件會合併成一批。遺失通知不影響持久化資料，reader 會回到 store 讀取。Cursor 帶有對話 id，因此在 rewind 之後接續的 client 會收到 `stream:reset` 並從頭開始。
 

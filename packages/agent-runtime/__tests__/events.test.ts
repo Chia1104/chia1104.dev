@@ -41,6 +41,7 @@ describe("presentEvent", () => {
 
     expect(read).toContain("It is Monday.");
     expect(read).toContain("Write about hono.");
+    expect(read.indexOf("/draft hono")).toBeLessThan(read.indexOf("Monday"));
     const shown = (await sessionEvents(session)).map(presentEvent);
     const user = shown.find((event) => event.type === "user");
     expect(user).toMatchObject({
@@ -48,6 +49,7 @@ describe("presentEvent", () => {
       details: { attachments: [{ type: "draft", id: 7 }] },
     });
     expect(JSON.stringify(shown)).not.toContain("Monday");
+    expect(JSON.stringify(shown)).not.toContain("Write about hono.");
   });
 
   it("sends a failure as its kind and keeps the provider's words", async () => {
@@ -67,7 +69,7 @@ describe("presentEvent", () => {
     const shown = (await sessionEvents(session)).map(presentEvent);
 
     expect(JSON.stringify(shown)).not.toContain("sk-secret");
-    expect(shown.at(-1)).toEqual({
+    expect(shown.at(-1)).toMatchObject({
       type: "run:end",
       reason: "error",
       code: AgentErrorKind.Auth,

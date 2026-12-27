@@ -2,7 +2,7 @@
 
 > Status: as-built
 >
-> Last updated: 2026-12-27
+> Last updated: 2026-12-28
 >
 > 中文版：[docs/agent-architecture.zh.md](./agent-architecture.zh.md)
 >
@@ -47,7 +47,7 @@ flowchart TB
 
 A kind is one `AgentKindDefinition` in `@chia/agent-host`, extended per process:
 
-- `AgentKindAdmitter`, in `apps/service`, adds `admit`: it validates attachments, screens the message, and renders what the kind knows into the text the model reads.
+- `AgentKindAdmitter`, in `apps/service`, adds `admit`: it validates attachments, screens the message, and renders what the kind knows into the context the model reads with it.
 - `AgentKindExecutor`, in `apps/workflow`, adds `prepareRun`: it builds the agent with the instructions of now, binds the ports, and returns an optional `settle` for the kind's bookkeeping.
 
 Both processes build the same Motoko agent, so tools, labels and tiers agree. Only the executor's carries instructions and ports.
@@ -126,9 +126,9 @@ sequenceDiagram
 
 ### Admission
 
-`submit`, `approve`, `continue` and `compact` pass the same checks: the weekly quota, a model this caller may use, and a free slot under the running cap. A message is refused while a run is going or waits for the operator. The settings a session runs with (model, thinking level, round limit, tools) go in with each message, so a session that names no model follows the kind's default as it is now.
+`submit`, `approve`, `continue` and `compact` pass the same checks: the weekly quota, a model this caller may use, and a free slot under the running cap. A message is refused while a run is going or waits for the operator. The settings a session runs with (model, thinking level, round and tool-call limits, tools) go in with each message, so a session that names no model follows the kind's default as it is now.
 
-A message is stored as two texts. The model reads `<context>…</context>` ahead of the operator's words: the clock, the state of the drafts, saved memories and lessons, and what the attachments quote. `details` keeps the words and the labelled attachments, and that is all a client is ever sent. The context stays with its message, so every request extends the one before it and the provider's prompt cache keeps hitting. Stable text (rules, skill index, approval posture, the author's profile) is the agent's instructions, built per step; Motoko sends the model only what changed in it.
+A message is stored as the operator typed it, with a `context` that only the model reads, after the words: a `<context>` block with the clock, the state of the drafts, saved memories and lessons, and what the attachments quote, then a `<command>` block with what a slash command stands for. `details` keeps the labelled attachments for clients. The context stays with its message, so every request extends the one before it and the provider's prompt cache keeps hitting. Stable text (rules, skill index, approval posture, the author's profile) is the agent's instructions, built per step; Motoko sends the model only what changed in it.
 
 `requestId` makes a submission idempotent, and sending the same one again restarts a driver that was lost.
 
@@ -138,15 +138,15 @@ Whatever gives a session work starts one `agentSessionWorkflow`. It calls `advan
 
 The step loads the row, the kind's configuration and the caller's keys, asks the kind to `prepareRun`, and records what each request cost. When the run stops it lets the kind `settle`, logs how a failed run ended, and clears the running mark. A session title is generated in a step of its own beside the first run.
 
-A process that dies leaves its workflow run to be picked up when the World's lease expires. Stop does not wait for that: its driver takes over within seconds.
+A process that dies leaves its workflow run to be picked up when the World's lease expires. Stop does not wait for that: the driver it starts ends the run within seconds.
 
 ### Run limits
 
-| Limit          | Result when reached                                                    |
-| -------------- | ---------------------------------------------------------------------- |
-| `maxToolCalls` | Later calls are refused and the model is asked to answer from results. |
-| `maxTurns`     | The run ends as `budget_exhausted` after that many tool rounds.        |
-| `maxRunMs`     | The run ends once its requests and tool calls took this long.          |
+| Limit          | Result when reached                                                  |
+| -------------- | -------------------------------------------------------------------- |
+| `maxToolCalls` | Later calls do not run and the model is told to answer from results. |
+| `maxTurns`     | The run ends as `budget_exhausted` after that many tool rounds.      |
+| `maxRunMs`     | The run ends once its requests and tool calls took this long.        |
 
 A run that ended without an answer can be carried on with `sessions.continue`.
 
@@ -156,13 +156,13 @@ A tool's tier decides whether it needs approval, in the agent's policy. A gated 
 
 `commit_draft` names the draft revision it commits. The operator approves that revision, so a draft edited meanwhile is refused when the approved call runs, and the apply service checks the content hash again under the row lock.
 
-`sessions.abort` marks the run and tells the process that drives it, which cancels the provider request and the tool's signal and keeps the reply as far as it streamed. The driver a stop starts takes over only when the run is still marked as running after a few seconds, because its own driver died.
+`sessions.abort` marks the run and tells the process that drives it, which cancels the provider request and the tool's signal and keeps the reply as far as it streamed. The driver a stop starts gives a request in flight three seconds to end the run itself, then ends it, because the run's own driver may have died. It carries the running mark of the run it stops, so it leaves a newer run to that run's driver.
 
 ## 6. Events and streaming
 
 Clients follow a session with `sessions.events` for as long as it is on screen. The first batch is the conversation up to now, later ones are live, and each carries a cursor to resume from. Events are Motoko's (`@chia1104/motoko-wire`); the client folds them with `applyEvent`, and history and live events fold alike.
 
-`presentEvent` is what stands between a stored event and a client: provider, host and tool error text is removed and a failed run carries an `AgentErrorKind` as its `code`; a message shows the operator's words instead of the text the model read; tool `details` are clipped.
+`presentEvent` is what stands between a stored event and a client: Motoko's `publicEvent` puts its own words in place of provider, host and tool error text, a failed run carries an `AgentErrorKind` as its `code`, and tool `details` are clipped. The provider's words reach the log through the driver's `onReport`.
 
 Live events cross from `workflow` to `service` over Postgres NOTIFY (`createPostgresLiveChannel`), batched while a notification is in flight. A notice that is lost costs nothing durable: readers go back to the store. A cursor names its conversation, so a client that resumes after a rewind gets `stream:reset` and starts over.
 

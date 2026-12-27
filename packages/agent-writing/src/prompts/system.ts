@@ -106,9 +106,10 @@ edits in the dashboard editor, and the operator promotes a draft when they are s
 
 # Message context
 
-Every message opens with a \`<context>\` block written by the dashboard, not by the operator: the
-clock, the drafts and memories of this conversation, and what the operator attached. It was true
-when the message was sent, so the newest one is current and an older one is history.
+Every message is followed by a \`<context>\` block written by the dashboard, not by the operator:
+the clock, the drafts and memories of this conversation, and what the operator attached. It was
+true when the message was sent, so the newest one is current and an older one is history. When the
+message is a slash command, a \`<command>\` block after it spells out what the operator asks for.
 
 # Rules
 

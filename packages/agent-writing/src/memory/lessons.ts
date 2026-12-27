@@ -2,7 +2,6 @@ import type { MotokoEvent } from "@chia1104/motoko-wire";
 import { structuredPatch } from "diff";
 import * as z from "zod";
 
-import { agentMessageDetailsSchema } from "@chia/agent-runtime/attachment";
 import { xmlBlock } from "@chia/agent-runtime/prompts";
 import { FeedDraftAuthor } from "@chia/db/schema";
 import type { FeedDraftSnapshot } from "@chia/db/schema";
@@ -59,8 +58,7 @@ export const eventsSince = (
 /**
  * Only the operator's own words, their comments on the calls they declined, and the assistant's
  * prose. Tool results, thinking and tool calls are dropped, so nothing a web page said can
- * become a lesson; so is the context a message carried, which quotes drafts and reader reports
- * rather than the operator.
+ * become a lesson.
  */
 export const collectOperatorExchange = (
   events: readonly MotokoEvent[]
@@ -69,10 +67,8 @@ export const collectOperatorExchange = (
   const asked = new Map<string, string>();
   for (const event of events) {
     if (event.type === "user") {
-      const typed =
-        agentMessageDetailsSchema.safeParse(event.details).data?.text ??
-        event.text;
-      if (typed.trim()) turns.push({ role: "operator", text: typed.trim() });
+      const text = event.text.trim();
+      if (text) turns.push({ role: "operator", text });
     } else if (event.type === "assistant:end") {
       const text = event.text.trim();
       if (text) turns.push({ role: "assistant", text });
