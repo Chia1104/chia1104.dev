@@ -24,22 +24,22 @@ allowBuilds:
 # Shared primitives used across apps and packages.
 catalog:
   "@types/express": ^5.0.6
-  "@types/node": 26.6.6
-  "@modelcontextprotocol/sdk": 1.32.2
+  "@types/node": 26.6.12
+  "@modelcontextprotocol/sdk": 1.32.3
   "@octokit/core": ^7.0.8
-  "@octokit/graphql": ^9.0.5
+  "@octokit/graphql": ^9.0.6
   "@octokit/request-error": ^7.1.2
   "@octokit/types": ^18.0.0
-  better-all: 0.0.9
-  bun-types: ^1.4.5
+  better-all: 0.0.10
+  bun-types: ^1.5.0
   client-only: ^0.0.1
   dayjs: ^1.11.23
   diff: 9.0.0
-  es-toolkit: 1.53.2
-  ky: ^2.2.0
+  es-toolkit: 1.54.0
+  ky: ^2.3.0
   server-only: ^0.0.1
   superjson: 2.2.7
-  typescript: 7.0.2
+  typescript: 7.1.2
   zod: 4.6.7
 
 catalogs:
@@ -48,22 +48,22 @@ catalogs:
     "@earendil-works/pi-ai": 0.87.1
     typebox: 1.3.34
   ai:
-    "@ai-sdk/anthropic": 4.0.107
-    "@ai-sdk/gateway": 4.0.154
-    "@ai-sdk/google": 4.0.120
-    "@ai-sdk/openai": 4.0.122
-    "@ai-sdk/react": 4.0.186
-    "@anthropic-ai/sdk": 1.13.0
+    "@ai-sdk/anthropic": 4.0.128
+    "@ai-sdk/gateway": 4.0.180
+    "@ai-sdk/google": 4.0.149
+    "@ai-sdk/openai": 4.0.144
+    "@ai-sdk/react": 4.0.216
+    "@anthropic-ai/sdk": 1.25.0
     "@google/genai": 2.32.0
     "@typesafe-ai/sdk": 0.7.0
-    ai: 7.0.181
-    firecrawl: 4.54.0
+    ai: 7.1.20
+    firecrawl: 4.61.0
     js-tiktoken: ^1.0.21
     ollama: 0.6.4
-    openai: 7.63.0
+    openai: 7.82.1
   aws:
-    "@aws-sdk/client-s3": ^3.1176.0
-    "@aws-sdk/s3-request-presigner": ^3.1176.0
+    "@aws-sdk/client-s3": ^3.1197.0
+    "@aws-sdk/s3-request-presigner": ^3.1197.0
   chiastack:
     "@chiastack/oxlint": 1.1.0
     "@chiastack/tsconfig": 2.1.2
@@ -75,15 +75,15 @@ catalogs:
     drizzle-orm: 1.0.0-rc.6
     pg: ^8.23.1
   email:
-    "@react-email/ui": ^6.11.16
-    react-email: ^6.11.16
-    resend: ^6.39.0
+    "@react-email/ui": ^6.11.23
+    react-email: ^6.11.23
+    resend: ^6.51.2
   env:
     "@t3-oss/env-core": ^0.13.11
     "@t3-oss/env-nextjs": ^0.13.11
   forms:
-    "@hookform/resolvers": ^7.0.9
-    react-hook-form: ^7.92.0
+    "@hookform/resolvers": ^7.0.29
+    react-hook-form: ^7.94.0
   fumadocs:
     "@fumadocs/mdx-remote": 1.5.3
     "@mdx-js/react": ^3.1.1
@@ -93,159 +93,159 @@ catalogs:
     fumadocs-ui: 16.19.7
     mermaid: ^12.3.0
   heroui-v3:
-    "@heroui/react": 3.2.8
-    "@heroui/styles": 3.2.8
-    react-aria-components: 1.22.1
+    "@heroui/react": 3.2.9
+    "@heroui/styles": 3.2.9
+    react-aria-components: 1.23.0
   hono:
     "@hono/react-renderer": 1.0.1
     "@hono/mcp": 0.3.5
-    "@hono/otel": 1.4.0
-    "@hono/zod-validator": 0.9.1
+    "@hono/otel": 1.4.1
+    "@hono/zod-validator": 0.9.2
     hono: 4.13.21
   kv:
-    "@keyv/postgres": ^6.1.0
-    "@keyv/redis": ^6.1.0
-    "@keyv/valkey": ^6.1.0
+    "@keyv/postgres": ^6.2.0
+    "@keyv/redis": ^6.2.0
+    "@keyv/valkey": ^6.2.0
     "@upstash/redis": 1.41.1
-    keyv: ^6.1.0
+    keyv: ^6.2.0
   monaco:
     "@monaco-editor/react": ^4.7.0
     monaco-editor: ^0.58.0
   next:
-    "@astrojs/rss": ^4.0.19
-    next: 16.4.6
-    next-intl: ^4.16.1
-    next-safe-action: 8.7.3
-    sharp: 0.35.5
-    takumi-js: ^2.22.1
+    "@astrojs/rss": ^4.0.20
+    next: 16.5.3
+    next-intl: ^4.17.5
+    next-safe-action: 8.7.5
+    sharp: 0.35.6
+    takumi-js: ^2.23.2
   nitro:
     nitro: 3.0.261103-rc
     rolldown: 1.3.3
     srvx: 1.0.8
   orpc:
-    "@orpc/client": 2.0.0-beta.53
-    "@orpc/contract": 2.0.0-beta.53
-    "@orpc/opentelemetry": 2.0.0-beta.53
-    "@orpc/server": 2.0.0-beta.53
-    "@orpc/tanstack-query": 2.0.0-beta.53
+    "@orpc/client": 2.0.0-beta.55
+    "@orpc/contract": 2.0.0-beta.55
+    "@orpc/opentelemetry": 2.0.0-beta.55
+    "@orpc/server": 2.0.0-beta.55
+    "@orpc/tanstack-query": 2.0.0-beta.55
   otel:
     "@opentelemetry/api": 1.10.0
-    "@opentelemetry/context-async-hooks": 3.1.1
-    "@opentelemetry/exporter-trace-otlp-proto": 0.301.2
-    "@opentelemetry/instrumentation": 0.301.2
-    "@opentelemetry/instrumentation-http": 0.301.2
-    "@opentelemetry/instrumentation-pg": 0.78.0
-    "@opentelemetry/instrumentation-pino": 0.71.0
-    "@opentelemetry/instrumentation-redis": 0.73.0
-    "@opentelemetry/instrumentation-runtime-node": 0.38.0
-    "@opentelemetry/instrumentation-undici": 0.35.1
-    "@opentelemetry/resources": 3.1.1
-    "@opentelemetry/sdk-node": 0.301.2
-    "@opentelemetry/sdk-trace": 3.1.1
+    "@opentelemetry/context-async-hooks": 3.2.0
+    "@opentelemetry/exporter-trace-otlp-proto": 0.303.0
+    "@opentelemetry/instrumentation": 0.303.0
+    "@opentelemetry/instrumentation-http": 0.303.0
+    "@opentelemetry/instrumentation-pg": 0.80.0
+    "@opentelemetry/instrumentation-pino": 0.73.0
+    "@opentelemetry/instrumentation-redis": 0.75.0
+    "@opentelemetry/instrumentation-runtime-node": 0.40.0
+    "@opentelemetry/instrumentation-undici": 0.37.0
+    "@opentelemetry/resources": 3.2.0
+    "@opentelemetry/sdk-node": 0.303.0
+    "@opentelemetry/sdk-trace": 3.2.0
     "@opentelemetry/semantic-conventions": 1.45.0
-    import-in-the-middle: 3.7.0
+    import-in-the-middle: 3.7.2
     pino: 10.4.0
   oxc:
-    "@oxlint/plugins": 1.95.0
-    oxfmt: 0.80.0
-    oxlint: 1.95.0
+    "@oxlint/plugins": 1.99.0
+    oxfmt: 0.84.0
+    oxlint: 1.99.0
   react-is:
-    "@types/react": ^19.3.0
+    "@types/react": ^19.3.4
     "@types/react-dom": ^19.3.0
     babel-plugin-react-compiler: 1.0.0
     react: ^19.3.1
     react-dom: ^19.3.1
   sentry:
-    "@sentry/nextjs": ^11.17.0
-    "@sentry/node": 11.17.0
+    "@sentry/nextjs": ^11.29.0
+    "@sentry/node": 11.29.0
   streamdown:
-    "@streamdown/cjk": 1.0.5
-    streamdown: 2.8.0
+    "@streamdown/cjk": 1.0.8
+    streamdown: 2.8.4
   tailwindcss:
     "@egoist/tailwindcss-icons": ^1.9.2
-    "@iconify/json": ^2.2.561
+    "@iconify/json": ^2.2.573
     "@tailwindcss/postcss": 4.3.5
     "@tailwindcss/typography": ^0.5.20
-    postcss: 8.5.33
+    postcss: 8.5.35
     tailwind-scrollbar: ^4.0.2
     tailwindcss: 4.3.5
-    tw-animate-css: ^1.4.0
+    tw-animate-css: ^1.5.0
   tanstack:
     "@tanstack/react-hotkeys": 0.27.2
-    "@tanstack/react-pacer": 0.24.1
-    "@tanstack/react-query": 5.108.4
-    "@tanstack/react-query-devtools": 5.108.4
-    "@tanstack/react-virtual": 3.14.28
+    "@tanstack/react-pacer": 0.25.0
+    "@tanstack/react-query": 5.108.10
+    "@tanstack/react-query-devtools": 5.108.10
+    "@tanstack/react-virtual": 3.15.4
   testing-library:
     "@faker-js/faker": ^10.6.0
-    "@playwright/test": ^1.65.1
+    "@playwright/test": ^1.66.1
     "@testing-library/jest-dom": 8.0.0
     "@testing-library/react": 16.3.3
-    "@testing-library/user-event": 14.6.13
+    "@testing-library/user-event": 14.6.15
     "@vitejs/plugin-react-swc": 4.3.3
-    "@vitest/coverage-v8": 5.1.1
-    "@vitest/ui": 5.1.1
+    "@vitest/coverage-v8": 5.1.2
+    "@vitest/ui": 5.1.2
     happy-dom: ^21.0.4
-    msw: ^3.0.7
+    msw: ^3.0.13
     start-server-and-test: ^3.0.13
-    vitest: 5.1.1
+    vitest: 5.1.2
   three:
     "@react-three/drei": ^10.7.9
     "@react-three/fiber": ^9.8.2
-    "@types/three": ^0.187.0
+    "@types/three": ^0.188.0
     leva: ^0.10.1
     maath: ^0.10.8
     r3f-perf: ^7.2.3
     shaders: ^4.0.7
-    three: ^0.187.0
+    three: ^0.188.0
   tooling:
     "@manypkg/cli": ^0.25.1
     "@total-typescript/ts-reset": 0.6.1
-    "@turbo/gen": ^2.11.13
+    "@turbo/gen": ^2.11.17
     cross-env: 10.1.0
-    eslint-plugin-turbo: ^2.11.13
+    eslint-plugin-turbo: ^2.11.17
     husky: ^9.1.7
-    lint-staged: ^17.6.2
-    nx: ^24.0.6
-    railway: 3.17.0
-    tsdown: 0.23.7
-    tsx: ^4.23.15
-    turbo: 2.11.13
+    lint-staged: ^17.7.1
+    nx: ^24.2.1
+    railway: 3.26.0
+    tsdown: 0.23.12
+    tsx: ^4.23.16
+    turbo: 2.11.17
   ui:
-    "@iconify/react": ^6.0.4
+    "@iconify/react": ^6.0.5
     "@internationalized/date": ^3.12.4
-    "@marsidev/react-turnstile": ^1.6.3
-    "@shikijs/stream": ^4.6.0
+    "@marsidev/react-turnstile": ^1.7.0
+    "@shikijs/stream": ^4.8.2
     "@types/react-google-recaptcha": ^2.1.9
     border-beam: 1.4.1
     class-variance-authority: ^0.7.1
     clsx: ^2.1.1
-    cobe: ^2.0.1
-    immer: ^11.2.10
-    katex: ^0.19.1
-    lucide-react: ^1.79.0
+    cobe: ^2.2.1
+    immer: ^11.2.26
+    katex: ^0.19.2
+    lucide-react: ^1.96.0
     motion: ^14.13.0
     next-themes: ^0.4.6
     nuqs: ^2.10.3
-    react-activity-calendar: ^3.2.1
+    react-activity-calendar: ^3.2.7
     react-google-recaptcha: ^3.1.0
     react-medium-image-zoom: ^5.4.9
     react-tweet: ^3.3.1
     schema-dts: 2.1.0
-    shiki: ^4.6.0
+    shiki: ^4.8.2
     sonner: 2.0.8
-    tailwind-merge: ^3.7.1
+    tailwind-merge: ^3.7.3
     thinking-orbs: 0.3.2
     usehooks-ts: ^3.1.1
     vaul: ^1.1.2
-    zustand: 5.1.0
+    zustand: 5.1.1
   unified:
     "@types/mdast": ^4.0.4
     github-slugger: ^2.0.0
     hast-util-from-html: ^2.1.0
     hast-util-to-text: ^4.0.5
     mdast-util-to-string: ^4.0.0
-    node-html-parser: ^9.0.7
+    node-html-parser: ^9.0.23
     reading-time-estimator: ^2.15.0
     rehype-katex: ^7.0.1
     remark-gfm: ^4.0.1

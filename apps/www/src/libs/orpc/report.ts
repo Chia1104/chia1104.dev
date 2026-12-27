@@ -1,8 +1,8 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/client";
+import { COMMON_ERROR_STATUSES, ORPCError } from "@orpc/client";
 import { captureException } from "@sentry/nextjs";
 
 const errorStatus = new Map<string, number>(
-  Object.entries(COMMON_ERROR_STATUS_MAP)
+  Object.entries(COMMON_ERROR_STATUSES)
 );
 
 /**
