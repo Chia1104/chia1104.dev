@@ -47,6 +47,9 @@ export interface BootstrapOptions<TEnv extends Env = Env> {
   maxBodySize?: number;
 }
 
+/** The route that answered; after `next()`, `routePath(c)` alone names the calling middleware's own. */
+const answeringRoute = (c: Context) => routePath(c, -1);
+
 /** Shared middleware: server span, request id, request log, errors, body cap, CORS, maintenance. */
 export const bootstrap = <
   TEnv extends Env,
@@ -57,7 +60,12 @@ export const bootstrap = <
   options?: BootstrapOptions<TEnv>
 ) => {
   // Server span first, so everything after it (the error handler included) runs inside it.
-  app.use(httpInstrumentationMiddleware());
+  app.use(
+    httpInstrumentationMiddleware({
+      getRoute: answeringRoute,
+      spanNameFactory: (c) => `${c.req.method} ${answeringRoute(c)}`,
+    })
+  );
   app.use(requestId());
   app.use(async (c, next) => {
     const id = c.get("requestId");
@@ -79,7 +87,7 @@ export const bootstrap = <
           ...options?.requestLogFields?.(c),
           requestId: c.get("requestId"),
           method: c.req.method,
-          route: routePath(c),
+          route: answeringRoute(c),
           path: c.req.path,
           status,
           // Until the handler returns: a streamed body is still being written.

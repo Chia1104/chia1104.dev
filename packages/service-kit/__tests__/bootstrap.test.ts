@@ -1,6 +1,10 @@
-const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }));
+const { reportError, logger } = vi.hoisted(() => ({
+  reportError: vi.fn(),
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
 
 vi.mock("@chia/observability/report", () => ({ reportError }));
+vi.mock("@chia/observability/logger", () => ({ logger }));
 
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +55,18 @@ describe("bootstrap request id", () => {
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(res.headers.get("X-Request-Id")).toBeTruthy();
     }
+  });
+});
+
+describe("bootstrap request log", () => {
+  it("names the route that answered, not the middleware that logs", async () => {
+    const app = bootstrap(new Hono()).get("/posts/:slug", (c) => c.text("ok"));
+    await app.request("/posts/hello");
+
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ route: "/posts/:slug", path: "/posts/hello" }),
+      "request"
+    );
   });
 });
 
