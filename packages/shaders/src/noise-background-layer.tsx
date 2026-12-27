@@ -1,64 +1,89 @@
 "use client";
 
-import {
-  Circle,
-  FilmGrain,
-  FlowField,
-  Shader,
-  SolidColor,
-} from "shaders/react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
-export interface NoiseBackgroundLayerProps {
-  baseColor: string;
-  colors: readonly [string, string];
-  glowRadius: number;
-  layerOpacity: { first: number; second: number };
-  grain: number;
-  flowSpeed: number;
+import { createNoiseBackgroundRenderer } from "./utils/noise-background-renderer";
+import type { NoiseBackgroundState } from "./utils/noise-background-renderer";
+
+export interface NoiseBackgroundLayerProps extends NoiseBackgroundState {
   onReady: () => void;
   onUnavailable: () => void;
 }
 
+type Renderer = Awaited<ReturnType<typeof createNoiseBackgroundRenderer>>;
+
 const NoiseBackgroundLayer = ({
-  baseColor,
-  colors,
-  glowRadius,
-  layerOpacity,
-  grain,
-  flowSpeed,
   onReady,
   onUnavailable,
-}: NoiseBackgroundLayerProps) => (
-  <Shader
-    aria-hidden
-    className="pointer-events-none absolute inset-0 size-full"
-    onReady={onReady}
-    onUnavailable={onUnavailable}>
-    {/* The base sits inside the flow so its render target stays opaque; soft edges over a
-        transparent target lose their color when the flow resamples them. */}
-    <FlowField
-      strength={0.25}
-      detail={0.5}
-      speed={flowSpeed}
-      evolutionSpeed={flowSpeed}>
-      <SolidColor color={baseColor} />
-      <Circle
-        center={{ x: 0.35, y: 0.4 }}
-        radius={glowRadius}
-        softness={1}
-        color={colors[0]}
-        opacity={layerOpacity.first}
-      />
-      <Circle
-        center={{ x: 0.7, y: 0.65 }}
-        radius={glowRadius}
-        softness={1}
-        color={colors[1]}
-        opacity={layerOpacity.second}
-      />
-    </FlowField>
-    <FilmGrain strength={grain} bias={0} />
-  </Shader>
-);
+  ...state
+}: NoiseBackgroundLayerProps) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<Renderer | null>(null);
+  const reportReady = useEffectEvent(onReady);
+  const reportUnavailable = useEffectEvent(onUnavailable);
+  const currentState = useEffectEvent(() => state);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const resizes = new ResizeObserver(() => renderer.current?.resize());
+    const sightings = new IntersectionObserver((entries) =>
+      renderer.current?.show(entries.at(-1)?.isIntersecting ?? true)
+    );
+
+    const start = async () => {
+      const instance = await createNoiseBackgroundRenderer(
+        element,
+        signal,
+        currentState()
+      );
+      signal.throwIfAborted();
+      renderer.current = instance;
+      // The state may have moved on while the shader compiled.
+      instance.set(currentState());
+      resizes.observe(element);
+      sightings.observe(element);
+      reportReady();
+      await instance.lost;
+      if (!signal.aborted) reportUnavailable();
+    };
+    start().catch(() => {
+      if (signal.aborted) return;
+      controller.abort();
+      reportUnavailable();
+    });
+
+    return () => {
+      controller.abort();
+      resizes.disconnect();
+      sightings.disconnect();
+      renderer.current = null;
+    };
+  }, []);
+
+  const { baseColor, colors, flowSpeed, glowRadius, grain, layerOpacity } =
+    state;
+  useEffect(() => {
+    renderer.current?.set(currentState());
+  }, [
+    baseColor,
+    colors,
+    flowSpeed,
+    glowRadius,
+    grain,
+    layerOpacity.first,
+    layerOpacity.second,
+  ]);
+
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 size-full"
+    />
+  );
+};
 
 export default NoiseBackgroundLayer;

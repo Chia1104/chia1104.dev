@@ -3,7 +3,7 @@
 import { Chip } from "@heroui/react";
 import { useTranslations } from "next-intl";
 
-import { CHBot } from "@/components/commons/ch-bot";
+import { AsciiBot } from "@chia/shaders/ascii-bot";
 
 const FEATURES = [
   { key: "search", icon: "i-mdi-magnify" },
@@ -27,7 +27,7 @@ export const ComingSoon = ({ preview = false }: { preview?: boolean }) => {
           aria-hidden
           className="absolute inset-0 -z-10 scale-150 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--accent)_35%,transparent),transparent_70%)] blur-2xl"
         />
-        <CHBot className="size-28 rounded-full" />
+        <AsciiBot className="size-40" />
       </div>
 
       <div className="flex flex-col items-center gap-3">

@@ -77,7 +77,8 @@ type ThreadRow =
       badgeState: OrbState | null;
     }
   | { kind: "pending"; key: "pending"; text: string; gapAfter: RowGap }
-  | { kind: "working"; key: "working"; gapAfter: RowGap };
+  | { kind: "working"; key: "working"; gapAfter: RowGap }
+  | { kind: "tail"; key: "tail"; gapAfter: RowGap };
 
 const itemKey = (item: SessionViewItem, index: number): string =>
   item.kind === "tool"
@@ -125,7 +126,8 @@ const segmentsOf = (
 const buildRows = (
   all: readonly SessionViewItem[],
   pendingPrompt: string | null,
-  working: boolean
+  working: boolean,
+  hasTail: boolean
 ): ThreadRow[] => {
   const items = all.filter(isShown);
   const rows: ThreadRow[] = [];
@@ -178,7 +180,10 @@ const buildRows = (
       gapAfter: RowGap.Group,
     });
   }
-  if (working)
+  if (hasTail) {
+    if (rows.length > 0)
+      rows.push({ kind: "tail", key: "tail", gapAfter: RowGap.Group });
+  } else if (working)
     rows.push({ kind: "working", key: "working", gapAfter: RowGap.Group });
 
   const last = rows.at(-1);
@@ -297,11 +302,13 @@ const ActivitySegment = ({
 const ThreadRowContent = ({
   renderers,
   row,
+  tail,
   thinkingLabel,
   thoughtLabel,
 }: {
   renderers?: ToolRenderers;
   row: ThreadRow;
+  tail?: ReactNode;
   thinkingLabel: string;
   thoughtLabel: string;
 }) => {
@@ -322,6 +329,7 @@ const ThreadRowContent = ({
     );
   }
   if (row.kind === "pending") return <UserMessage text={row.text} />;
+  if (row.kind === "tail") return tail;
   if (row.kind === "working") {
     return (
       <div className="flex gap-3">
@@ -365,6 +373,7 @@ const ASSISTANT_ROW_SIZE_PX = 160;
 const NOTICE_ROW_SIZE_PX = 48;
 const TOOL_ROW_SIZE_PX = 88;
 const USER_ROW_SIZE_PX = 88;
+const TAIL_ROW_SIZE_PX = 96;
 const VIRTUAL_OVERSCAN = 5;
 
 const isAtBottom = (element: HTMLElement) =>
@@ -375,6 +384,7 @@ const estimateRowSize = (row: ThreadRow | undefined) => {
   if (!row) return ASSISTANT_ROW_SIZE_PX;
   const gap = row.gapAfter === RowGap.Group ? GROUP_GAP_PX : 0;
   if (row.kind === "working") return 24 + gap;
+  if (row.kind === "tail") return TAIL_ROW_SIZE_PX + gap;
   if (row.kind === "user" || row.kind === "pending") {
     return USER_ROW_SIZE_PX + gap;
   }
@@ -414,6 +424,7 @@ interface ThreadViewportProps {
   pendingPrompt: string | null;
   renderers?: ToolRenderers;
   rows: readonly ThreadRow[];
+  tail?: ReactNode;
   thinkingLabel: string;
   thoughtLabel: string;
 }
@@ -431,6 +442,7 @@ const ThreadViewport = ({
   pendingPrompt,
   renderers,
   rows,
+  tail,
   thinkingLabel,
   thoughtLabel,
 }: ThreadViewportProps) => {
@@ -603,6 +615,7 @@ const ThreadViewport = ({
                   <ThreadRowContent
                     renderers={renderers}
                     row={row}
+                    tail={tail}
                     thinkingLabel={thinkingLabel}
                     thoughtLabel={thoughtLabel}
                   />
@@ -638,10 +651,15 @@ const ThreadViewport = ({
 export interface ThreadProps {
   renderers?: ToolRenderers;
   empty?: ReactNode;
+  /**
+   * Stands below the newest message for as long as there is one, whether or not a run is going;
+   * takes the place of the thinking row, so it says what the agent is doing.
+   */
+  tail?: ReactNode;
   className?: string;
 }
 
-export const Thread = ({ className, empty, renderers }: ThreadProps) => {
+export const Thread = ({ className, empty, renderers, tail }: ThreadProps) => {
   const items = useAgentSession((state) => state.view.items);
   const pendingPrompt = useAgentSession((state) => state.pendingPrompt);
   const connection = useAgentSession((state) => state.connection);
@@ -655,9 +673,11 @@ export const Thread = ({ className, empty, renderers }: ThreadProps) => {
     last?.kind === "assistant" && last.streaming && Boolean(last.text);
   const working = busy && !streamingMessage;
 
+  const hasTail = Boolean(tail);
+
   const rows = useMemo(
-    () => buildRows(items, pendingPrompt, working),
-    [items, pendingPrompt, working]
+    () => buildRows(items, pendingPrompt, working, hasTail),
+    [hasTail, items, pendingPrompt, working]
   );
 
   return (
@@ -679,6 +699,7 @@ export const Thread = ({ className, empty, renderers }: ThreadProps) => {
       pendingPrompt={pendingPrompt}
       renderers={renderers}
       rows={rows}
+      tail={tail}
       thinkingLabel={labels.thinking}
       thoughtLabel={labels.thought}
     />

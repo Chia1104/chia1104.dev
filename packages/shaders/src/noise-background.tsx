@@ -9,7 +9,7 @@ import { cn } from "@chia/ui/utils/cn.util";
 
 import useShaderEnvironment from "./utils/use-shader-environment";
 
-/** A static import would put the whole shader runtime in the initial scripts of every page that renders this. */
+/** A static import would put the WebGPU runtime in the initial scripts of every page that renders this. */
 const NoiseBackgroundLayer = lazy(() => import("./noise-background-layer"));
 
 type GradientColors = readonly [string, string];
@@ -36,9 +36,9 @@ interface NoiseBackgroundProps extends ComponentPropsWithoutRef<"div"> {
   containerClassName?: string;
   gradientColors?: { light: GradientColors; dark?: GradientColors };
   gradientLayerOpacity?: { first?: number; second?: number };
-  /** FilmGrain strength; dark surfaces show grain far more, so each theme has its own. */
+  /** Strength of the grain; dark surfaces show grain far more, so each theme has its own. */
   noiseIntensity?: { light?: number; dark?: number };
-  /** FlowField speed that carries the glow around. */
+  /** How fast the flow carries the glow around. */
   speed?: number;
   animating?: boolean;
 }
