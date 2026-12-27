@@ -7,7 +7,7 @@ import { cn } from "@chia/ui/utils/cn.util";
 
 import useShaderEnvironment from "./utils/use-shader-environment";
 
-/** A static import would put the whole shader runtime in the initial scripts of every page that renders this. */
+/** A static import would put the WebGPU runtime in the initial scripts of every page that renders this. */
 const AsciiFieldLayer = lazy(() => import("./ascii-field-layer"));
 
 /**
@@ -27,14 +27,14 @@ export type AsciiFieldStatus =
 
 interface AsciiFieldProps extends ComponentPropsWithoutRef<"div"> {
   /**
-   * The picture the glyphs resolve into; `null` leaves the drifting noise. The shader reads its
+   * The picture the glyphs resolve into; `null` leaves the drifting noise. The field reads its
    * pixels, so the URL must be same-origin, a blob, or served with CORS.
    */
   image: string | null;
   /** `#rrggbb` the glyphs are inked in; the field is transparent between them. */
   color: string;
   characters?: string;
-  /** Glyph cell in pixels at a 1080p canvas; the library scales it with the canvas. */
+  /** Glyph cell in 1080ths of the canvas's height, so the grid has as many rows on any screen. */
   cellSize?: number;
   /**
    * Most canvas pixels drawn per CSS pixel. The field is texture behind a page: at 1.5 the

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { withSentryConfig as withSentryConfigImport } from "@sentry/nextjs/config";
+import { wgslTurbopackRule } from "@vgpu/wgsl/next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { env } from "@/env";
@@ -44,6 +45,11 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
     globalNotFound: true,
     useTypeScriptCli: true,
+  },
+  turbopack: {
+    rules: {
+      "*.wgsl": wgslTurbopackRule({ minify: true }),
+    },
   },
   serverExternalPackages: [
     "@chia/db",

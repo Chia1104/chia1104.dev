@@ -102,6 +102,7 @@
     "@types/react": "catalog:react-is",
     "@types/react-dom": "catalog:react-is",
     "@types/react-google-recaptcha": "catalog:ui",
+    "@vgpu/wgsl": "catalog:webgpu",
     "@vitejs/plugin-react-swc": "catalog:testing-library",
     "babel-plugin-react-compiler": "catalog:react-is",
     "postcss": "catalog:tailwindcss",

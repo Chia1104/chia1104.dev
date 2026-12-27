@@ -25,16 +25,10 @@
   "dependencies": {
     "@chia/ui": "workspace:*",
     "@chia/utils": "workspace:*",
-    "@react-three/drei": "catalog:three",
-    "@react-three/fiber": "catalog:three",
-    "leva": "catalog:three",
-    "maath": "catalog:three",
-    "r3f-perf": "catalog:three",
     "react": "catalog:react-is",
     "react-dom": "catalog:react-is",
-    "shaders": "catalog:three",
-    "three": "catalog:three",
-    "usehooks-ts": "catalog:ui"
+    "usehooks-ts": "catalog:ui",
+    "vgpu": "catalog:webgpu"
   },
   "devDependencies": {
     "@chia/test": "workspace:*",
@@ -42,7 +36,7 @@
     "@testing-library/react": "catalog:testing-library",
     "@types/react": "catalog:react-is",
     "@types/react-dom": "catalog:react-is",
-    "@types/three": "catalog:three",
+    "@vgpu/wgsl": "catalog:webgpu",
     "tailwindcss": "catalog:tailwindcss",
     "typescript": "catalog:",
     "vitest": "catalog:testing-library"

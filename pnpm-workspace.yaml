@@ -12,6 +12,7 @@ allowBuilds:
   '@parcel/watcher': false
   '@sentry/cli': false
   '@swc/core': true
+  '@vgpu/adapter-node': false
   cbor-extract: false
   esbuild: true
   msgpackr-extract: false
@@ -20,6 +21,8 @@ allowBuilds:
   protobufjs: false
   sharp: true
   sqlite3: false
+  # Dawn for Node, which only `vgpu check` runs; it works without its install script.
+  webgpu: false
 
 # Shared primitives used across apps and packages.
 catalog:
@@ -192,15 +195,6 @@ catalogs:
     msw: ^3.0.13
     start-server-and-test: ^3.0.13
     vitest: 5.1.2
-  three:
-    "@react-three/drei": ^10.7.9
-    "@react-three/fiber": ^9.8.2
-    "@types/three": ^0.188.0
-    leva: ^0.10.1
-    maath: ^0.10.8
-    r3f-perf: ^7.2.3
-    shaders: ^5.2.1
-    three: ^0.188.0
   tooling:
     "@manypkg/cli": ^0.25.1
     "@total-typescript/ts-reset": 0.6.1
@@ -258,6 +252,10 @@ catalogs:
     remark-stringify: ^11.0.0
     unified: ^11.0.5
     unist-util-visit: ^5.2.0
+  webgpu:
+    # The `.wgsl` loader and the runtime read one artifact format, so they move together.
+    "@vgpu/wgsl": 0.7.1
+    vgpu: 0.7.1
   workflow:
     "@workflow/world-postgres": 5.9.0
     workflow: 5.13.2
