@@ -77,8 +77,8 @@ catalogs:
   drizzle:
     "@paradedb/drizzle-paradedb": 0.12.0
     "@types/pg": ^8.23.1
-    drizzle-kit: 1.0.0-rc.6
-    drizzle-orm: 1.0.0-rc.6
+    drizzle-kit: 1.0.0-rc.5-ab785fc
+    drizzle-orm: 1.0.0-rc.5-ab785fc
     pg: ^8.23.1
   email:
     "@react-email/ui": ^6.11.23
