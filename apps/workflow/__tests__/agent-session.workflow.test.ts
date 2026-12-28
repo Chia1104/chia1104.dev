@@ -37,21 +37,6 @@ describe("agentSessionWorkflow", () => {
     expect(mocks.title).not.toHaveBeenCalled();
   });
 
-  it("gives a stopped run's own driver time to end it before taking over", async () => {
-    const session = {
-      sessionId: "session-1",
-      stalledSince: "2026-12-27T13:00:00.000Z",
-    };
-    mocks.sleep.mockImplementation(() => {
-      expect(mocks.advance).not.toHaveBeenCalled();
-    });
-
-    await agentSessionWorkflow(session);
-
-    expect(mocks.sleep).toHaveBeenCalledExactlyOnceWith("3s");
-    expect(mocks.advance).toHaveBeenCalledExactlyOnceWith(session);
-  });
-
   it("titles a session from its first message, beside the run", async () => {
     await agentSessionWorkflow({ sessionId: "session-1", titleFrom: "Hello" });
 

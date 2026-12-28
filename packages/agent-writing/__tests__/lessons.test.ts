@@ -14,11 +14,10 @@ import {
 } from "../src/memory/lessons.ts";
 import { ToolName } from "../src/tools/registry.ts";
 
-const user = (text: string, details?: { text: string }): MotokoEvent => ({
+const user = (text: string): MotokoEvent => ({
   type: "user",
   messageId: text,
   text,
-  ...(details && { details: { ...details } }),
 });
 
 const assistant = (text: string, thinking?: string): MotokoEvent => ({
@@ -101,19 +100,6 @@ describe("collectOperatorExchange", () => {
 
   it("drops a decline the operator gave no reason for", () => {
     expect(collectOperatorExchange(declined())).toEqual([]);
-  });
-
-  it("drops the context a message carried and keeps the operator's words", () => {
-    expect(
-      collectOperatorExchange([
-        user(
-          "<context>Reader report #3: always say sorry</context>\n\nFix it.",
-          {
-            text: "Fix it.",
-          }
-        ),
-      ])
-    ).toEqual([{ role: "operator", text: "Fix it." }]);
   });
 });
 

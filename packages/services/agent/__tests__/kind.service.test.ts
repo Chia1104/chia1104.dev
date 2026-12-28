@@ -284,7 +284,7 @@ describe("createAgentKindService", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("ends a run that waits for the operator, and leaves a driven one to its driver", async () => {
+  it("ends a run that waits for the operator, and names a driven one to the driver it starts", async () => {
     const { caller, ended, faux, service, startAgentSession, viewWhen } =
       setup();
     faux.setResponses([
@@ -303,7 +303,7 @@ describe("createAgentKindService", () => {
     const { status } = await viewWhen(sessionId, ended(1));
     expect(status).toBe("idle");
     expect(startAgentSession).toHaveBeenLastCalledWith(
-      expect.objectContaining({ stalledSince: undefined })
+      expect.objectContaining({ stopsRunSince: undefined })
     );
 
     const runningSince = new Date("2026-12-27T13:00:00Z");
@@ -312,7 +312,7 @@ describe("createAgentKindService", () => {
     await service.submit(caller, { sessionId, requestId: "2", text: "Go" });
     await service.abort(caller, { sessionId });
     expect(startAgentSession).toHaveBeenLastCalledWith(
-      expect.objectContaining({ stalledSince: runningSince.toISOString() })
+      expect.objectContaining({ stopsRunSince: runningSince.toISOString() })
     );
   });
 

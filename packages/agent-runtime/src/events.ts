@@ -1,8 +1,8 @@
+import { publicEvent } from "@chia1104/motoko-wire";
 import type { MotokoEvent } from "@chia1104/motoko-wire";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { isContextOverflow } from "@earendil-works/pi-ai";
 
-import { agentMessageDetailsSchema } from "./attachment.ts";
 import { clipDetails } from "./clip.ts";
 import { AgentErrorKind } from "./types.ts";
 
@@ -25,7 +25,8 @@ const overflowed = (errorMessage: string): boolean => {
   return isContextOverflow(message as AssistantMessage);
 };
 
-const kindOfProviderError = (error: string): AgentErrorKind => {
+/** What a provider's own words say went wrong with a model request. */
+export const providerErrorKindOf = (error: string): AgentErrorKind => {
   if (overflowed(error)) return AgentErrorKind.ContextOverflow;
   if (QUOTA.test(error)) return AgentErrorKind.Quota;
   if (AUTH.test(error)) return AgentErrorKind.Auth;
@@ -40,7 +41,7 @@ export const errorKindOf = (end: RunEnd): AgentErrorKind | undefined => {
     case "nothing_to_answer":
       return undefined;
     case "model_error":
-      return kindOfProviderError(end.error ?? "");
+      return providerErrorKindOf(end.error ?? "");
     case "no_model":
       return AgentErrorKind.ModelUnavailable;
     case "no_credentials":
@@ -53,44 +54,21 @@ export const errorKindOf = (end: RunEnd): AgentErrorKind | undefined => {
   }
 };
 
-/** What the person typed, in place of the text the model reads. */
-const shownText = <T extends { text: string; details?: unknown }>(
-  input: T
-): T => {
-  const details = agentMessageDetailsSchema.safeParse(input.details).data;
-  return details ? { ...input, text: details.text } : input;
-};
-
 /**
- * An event as a client may see it. Errors leave as a classified kind in `code`: the provider's,
- * the host's and a tool's own words stay on the server, and so does the context a message
- * carried for the model.
+ * An event as a client may see it: Motoko's words in place of a provider's, a tool's or the
+ * host's, a failed run's {@link AgentErrorKind} as its `code`, and tool details clipped.
  */
 export const presentEvent = (event: MotokoEvent): MotokoEvent => {
   switch (event.type) {
-    case "user":
-      return shownText(event);
-    case "queue":
-      return { ...event, items: event.items.map(shownText) };
-    case "assistant:end": {
-      const { error: _error, ...shown } = event;
-      return shown;
-    }
-    case "tool:end": {
-      const { error: _error, details, ...shown } = event;
-      return details === undefined
-        ? shown
-        : { ...shown, details: clipDetails(details) };
-    }
-    case "retry:wait":
-      return { ...event, error: "" };
-    case "compaction:end":
-      return event.error === undefined ? event : { ...event, error: "" };
-    case "run:end": {
-      const { error: _error, ...shown } = event;
-      return { ...shown, code: errorKindOf(event) ?? event.code };
-    }
+    case "tool:end":
+      return publicEvent(
+        event.details === undefined
+          ? event
+          : { ...event, details: clipDetails(event.details) }
+      );
+    case "run:end":
+      return publicEvent({ ...event, code: errorKindOf(event) ?? event.code });
     default:
-      return event;
+      return publicEvent(event);
   }
 };

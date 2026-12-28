@@ -25,29 +25,7 @@ export const truncate = (text: string, maxChars: number) => {
   } as const;
 };
 
-/** What the host puts beside a kind's ports for one run. */
-export interface AgentRunPorts {
-  /** Throws once the run used up its tool calls, so the model answers from what it has. */
-  admitCall?: () => void;
-}
-
-/** The soft limit on a run's tool calls; the session's `maxTurns` ends a run that calls on past it. */
-export const limitToolCalls = (max: number) => {
-  let calls = 0;
-  return () => {
-    calls += 1;
-    if (calls <= max) return;
-    throw new Error(
-      `This turn's tool budget (${max} calls) is used up. Do not call any more tools. ` +
-        "Answer now from what you already have, and say what you could not finish."
-    );
-  };
-};
-
-export interface AgentToolSpec<
-  Ports extends AgentRunPorts,
-  Params extends Schema,
-> {
+export interface AgentToolSpec<Ports, Params extends Schema> {
   name: string;
   description: string;
   /** What clients show for a call. */
@@ -92,10 +70,7 @@ const jsonDetails = <TDetails>(details: TDetails) =>
  * throws is logged here, the only record of what threw: the model reads the message, and its
  * input is as likely the cause as ours.
  */
-export const defineAgentTool = <
-  Ports extends AgentRunPorts,
-  Params extends Schema,
->({
+export const defineAgentTool = <Ports, Params extends Schema>({
   check,
   ...spec
 }: AgentToolSpec<Ports, Params>): AppToolDefinition<Ports> =>
@@ -110,7 +85,6 @@ export const defineAgentTool = <
     execute: (args, context: ToolContext<Ports>) =>
       traceToolCall(spec.name, context.toolCallId, async () => {
         try {
-          context.ports.admitCall?.();
           const result = await spec.execute(args, context);
           const details = jsonDetails(result.details);
           return {
