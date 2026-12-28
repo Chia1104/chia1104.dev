@@ -1,4 +1,3 @@
-import type { AgentRunPorts } from "@chia/agent-runtime/tools";
 import type { FeedType, Locale } from "@chia/db/types";
 import type { ProfileEntryContent } from "@chia/db/validator/profile";
 
@@ -175,6 +174,6 @@ export interface WebPort {
   fetchPage(url: string, signal?: AbortSignal): Promise<FetchedPage>;
 }
 
-export interface ContentToolContext extends AgentRunPorts {
+export interface ContentToolContext {
   content: ContentReadPort;
 }

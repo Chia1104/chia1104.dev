@@ -9,9 +9,6 @@ import {
   titleAgentSessionStep,
 } from "../steps/agent-session.step";
 
-/** Long enough for a run's own driver to notice a stop; a dead one never will. */
-const STALL_GRACE = "3s";
-
 /**
  * Drives one session until it has nothing left to do or waits for the operator, whose decision
  * starts another of these. The conversation is Motoko's, in Postgres; this run only takes its
@@ -32,7 +29,6 @@ export const agentSessionWorkflow = async (
       ? undefined
       : titleAgentSessionStep({ sessionId, text: titleFrom });
 
-  if (session.stalledSince !== undefined) await sleep(STALL_GRACE);
   while (true) {
     const { sleepMs } = await advanceAgentSessionStep(session);
     if (sleepMs === undefined) break;

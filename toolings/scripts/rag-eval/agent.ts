@@ -16,7 +16,6 @@ import { publicMessageContext } from "@chia/agent-public/message";
 import { buildSystemPrompt } from "@chia/agent-public/prompts/system";
 import { agentSubmission } from "@chia/agent-runtime/message";
 import { createAgentModels } from "@chia/agent-runtime/models";
-import { limitToolCalls } from "@chia/agent-runtime/tools";
 import { connectDatabase, getConnection } from "@chia/db/client";
 import { createContentReadPort } from "@chia/services/agent/content-read.port";
 
@@ -201,10 +200,7 @@ const main = async (): Promise<void> => {
       store: memorySessionStore(),
       models,
       defaultModel: model,
-      ports: {
-        content,
-        admitCall: limitToolCalls(publicRunLimits.maxToolCalls),
-      },
+      ports: { content },
       maxRunMs: () => publicRunLimits.maxRunMs,
     });
     const instance = runtime.get(agent, `eval-${task.id}`);
@@ -212,6 +208,7 @@ const main = async (): Promise<void> => {
       (
         await instance.createSession({
           maxTurns: publicRunLimits.maxTurns,
+          maxToolCalls: publicRunLimits.maxToolCalls,
           tools: { remove: withheldTools({ web: false, report: false }) },
         })
       ).id

@@ -118,8 +118,7 @@ export const createAgentKindService = <TState, TConfig extends object>(
     const { row } = await loadOwned(caller, sessionId);
     const runtime = await openRuntime(definition, host, caller, {
       sessionId,
-      // Without a mark the run waits for the operator, and has no driver to end it.
-      stalledSince: row.runningSince?.toISOString(),
+      stopsRunSince: row.runningSince?.toISOString(),
     });
     await conversationOf(runtime, row).conversation.abort();
   };
@@ -177,6 +176,14 @@ export const createAgentKindService = <TState, TConfig extends object>(
       throw error;
     }
   };
+
+  /** What a run goes by from its start on. */
+  const runSettings = ({ thinkingLevel, ...model }: AgentSessionSettings) => ({
+    model: motokoModel(model),
+    thinkingLevel,
+    maxTurns: definition.limits.maxTurns,
+    maxToolCalls: definition.limits.maxToolCalls,
+  });
 
   /** Throws when the kind does not admit the model for the keys this caller holds. */
   const assertModel = (
@@ -355,12 +362,7 @@ export const createAgentKindService = <TState, TConfig extends object>(
           ...agentSubmission(message),
           requestId,
           whenBusy: "reject",
-          configure: {
-            model: motokoModel(settings),
-            thinkingLevel: settings.thinkingLevel,
-            maxTurns: definition.limits.maxTurns,
-            tools,
-          },
+          configure: { ...runSettings(settings), tools },
         });
         // The session has the message; what the kind notes beside it must not fail the request.
         await delivered?.().catch((cause) =>
@@ -375,13 +377,7 @@ export const createAgentKindService = <TState, TConfig extends object>(
     async continue(caller, { requestId, sessionId }) {
       const { conversation, row } = await openOwned(caller, sessionId);
       const { submissionId } = await startRun(caller, row, (settings) =>
-        conversation.continue({
-          requestId,
-          configure: {
-            model: motokoModel(settings),
-            thinkingLevel: settings.thinkingLevel,
-          },
-        })
+        conversation.continue({ requestId, configure: runSettings(settings) })
       );
       return { submissionId };
     },

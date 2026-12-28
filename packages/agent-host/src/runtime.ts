@@ -16,15 +16,13 @@ import type {
   AgentModelRef,
   AgentModels,
 } from "@chia/agent-runtime/models";
-import { limitToolCalls } from "@chia/agent-runtime/tools";
-import type { AgentRunPorts } from "@chia/agent-runtime/tools";
 import type { AgentSession } from "@chia/db/schema";
 
 import type { AgentKindDefinition } from "./kind";
 
 /** What bounds one run of a kind. */
 export interface AgentRunLimits {
-  /** The model is told to answer once it made this many calls. */
+  /** Calls past this many do not run, and the model is told to answer. */
   readonly maxToolCalls: number;
   /** Ends a run that goes on regardless. */
   readonly maxTurns: number;
@@ -41,19 +39,16 @@ export type AgentRuntimeOptions = Omit<
 
 /** The runtime one run's steps go through, with the kind's agent and ports in it. */
 export const runtimeOpener =
-  <Ports extends AgentRunPorts>(run: {
+  <Ports>(run: {
     agent: AgentDefinition<Ports>;
     ports: Ports;
-    limits: AgentRunLimits;
+    limits: Pick<AgentRunLimits, "maxRunMs">;
   }) =>
   (options: AgentRuntimeOptions): DurableRuntime =>
     createDurableRuntime<Ports>({
       ...options,
       agents: [run.agent],
-      ports: {
-        ...run.ports,
-        admitCall: limitToolCalls(run.limits.maxToolCalls),
-      },
+      ports: run.ports,
       maxRunMs: () => run.limits.maxRunMs,
     });
 

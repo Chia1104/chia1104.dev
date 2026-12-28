@@ -10,7 +10,6 @@ import type {
   PostSnapshot,
   TagItem,
 } from "@chia/agent-content/types";
-import { limitToolCalls } from "@chia/agent-runtime/tools";
 import { FeedType, Locale } from "@chia/db/types";
 import { sessionEvents, startAgentSession } from "@chia/test/fixtures/agent";
 import { createFakeContentReadPort } from "@chia/test/fixtures/content-read-port";
@@ -91,8 +90,8 @@ describe("the public agent", () => {
     const calls = publicRunLimits.maxToolCalls + 1;
     const { faux, session } = await startAgentSession(createPublicAgent(), {
       content,
-      admitCall: limitToolCalls(publicRunLimits.maxToolCalls),
     });
+    await session.configure({ maxToolCalls: publicRunLimits.maxToolCalls });
     faux.setResponses([
       ...Array.from({ length: calls }, (_, index) =>
         callTool(ToolName.SearchPosts, { keyword: `query ${index}` })

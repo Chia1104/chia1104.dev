@@ -36,10 +36,10 @@ export const agentSessionStartSchema = z.object({
   /** The work is a compaction between runs, so no run ends with it. */
   compaction: z.boolean().optional(),
   /**
-   * Set by a stop, to the running mark of the run it stops. That run has a driver, which ends it
-   * and keeps what was streamed; this one takes over only if the mark is still there after a while.
+   * Set by a stop, to the running mark of the run it stops. A run marked later has a driver of its
+   * own, and a second one would send its model requests twice.
    */
-  stalledSince: z.iso.datetime().optional(),
+  stopsRunSince: z.iso.datetime().optional(),
 });
 
 export type AgentSessionStart = z.infer<typeof agentSessionStartSchema>;

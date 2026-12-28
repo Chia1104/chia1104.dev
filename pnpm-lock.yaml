@@ -184,17 +184,17 @@ settings:
 catalogs:
   agent:
     '@chia1104/motoko-core':
-      specifier: 0.1.0-beta.1
-      version: 0.1.0-beta.1
+      specifier: 0.1.0-beta.3
+      version: 0.1.0-beta.3
     '@chia1104/motoko-durable':
-      specifier: 0.1.0-beta.1
-      version: 0.1.0-beta.1
+      specifier: 0.1.0-beta.3
+      version: 0.1.0-beta.3
     '@chia1104/motoko-store-postgres':
-      specifier: 0.1.0-beta.1
-      version: 0.1.0-beta.1
+      specifier: 0.1.0-beta.3
+      version: 0.1.0-beta.3
     '@chia1104/motoko-wire':
-      specifier: 0.1.0-beta.1
-      version: 0.1.0-beta.1
+      specifier: 0.1.0-beta.3
+      version: 0.1.0-beta.3
     '@earendil-works/pi-ai':
       specifier: 1.11.0
       version: 1.11.0
@@ -1159,7 +1159,7 @@ importers:
         version: link:../../packages/workflow-control
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@earendil-works/pi-ai':
         specifier: catalog:agent
         version: 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
@@ -1310,7 +1310,7 @@ importers:
         version: link:../../packages/workflow-control
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@earendil-works/pi-ai':
         specifier: catalog:agent
         version: 1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
@@ -1639,7 +1639,7 @@ importers:
         version: link:../utils
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1688,7 +1688,7 @@ importers:
         version: link:../utils
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@heroui/react':
         specifier: catalog:heroui-v3
         version: 3.2.9(@internationalized/date@3.12.4)(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
@@ -1800,16 +1800,16 @@ importers:
         version: link:../workflow-control
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-store-postgres':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
+        version: 0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1855,7 +1855,7 @@ importers:
         version: link:../utils
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1868,7 +1868,7 @@ importers:
         version: link:../test
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@chiastack/tsconfig':
         specifier: catalog:chiastack
         version: 2.1.2
@@ -1901,13 +1901,13 @@ importers:
         version: link:../utils
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@earendil-works/pi-ai':
         specifier: catalog:agent
         version: 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
@@ -1965,10 +1965,10 @@ importers:
         version: link:../utils
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       diff:
         specifier: 'catalog:'
         version: 10.0.1
@@ -1984,7 +1984,7 @@ importers:
         version: link:../test
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chiastack/tsconfig':
         specifier: catalog:chiastack
         version: 2.1.2
@@ -2252,7 +2252,7 @@ importers:
         version: link:../test
       '@chia1104/motoko-store-postgres':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
+        version: 0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
       '@chiastack/tsconfig':
         specifier: catalog:chiastack
         version: 2.1.2
@@ -2574,13 +2574,13 @@ importers:
         version: link:../workflow-control
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@orpc/contract':
         specifier: catalog:orpc
         version: 2.0.0-beta.55
@@ -2702,13 +2702,13 @@ importers:
     dependencies:
       '@chia1104/motoko-core':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chia1104/motoko-wire':
         specifier: catalog:agent
-        version: 0.1.0-beta.1
+        version: 0.1.0-beta.3
       '@earendil-works/pi-ai':
         specifier: catalog:agent
         version: 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
@@ -2971,7 +2971,7 @@ importers:
         version: link:../../../packages/services
       '@chia1104/motoko-durable':
         specifier: catalog:agent
-        version: 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+        version: 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
       '@chiastack/tsconfig':
         specifier: catalog:chiastack
         version: 2.1.2
@@ -3288,26 +3288,26 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@chia1104/motoko-core@0.1.0-beta.1':
-    resolution: {integrity: sha512-ry+yfuXmG9abOMLSSXoLTqcO5EuvnUu6G1UV0trO+1xdLdNbu8G8BGz8Ic+S+6vxoAr0jtlWrV+vN78VFs2G9w==}
+  '@chia1104/motoko-core@0.1.0-beta.3':
+    resolution: {integrity: sha512-BIKpAkLi19ks6IjgHJnHG8i3w7wNPQhCvzIsWnZoruZivCxIlDFpxPNF5uqM+BnTIvSoHAYn6pUkOEAY4pvB5w==}
     peerDependencies:
       '@earendil-works/pi-ai': 1.11.0
 
-  '@chia1104/motoko-durable@0.1.0-beta.1':
-    resolution: {integrity: sha512-8JsG+rMpc9WheE4NCdNB7BjBegxjjIsKuLaW9yVVzhXm9Aoj8RxyUC0r1v5sWRiUHHK9jn/lW3r06nqFcLqJhg==}
+  '@chia1104/motoko-durable@0.1.0-beta.3':
+    resolution: {integrity: sha512-6622TNqYxClBF8zP1F1sYTJlFhqiD/wqPCG6lJDZ2u7yVRWjvmytP6/iX445EkBihzMK7d+nmb6L7hhzxTh07A==}
     peerDependencies:
       '@earendil-works/pi-ai': 1.11.0
 
-  '@chia1104/motoko-pi@0.1.0-beta.1':
-    resolution: {integrity: sha512-edRKtOPx1SjSoLDwjyds1nGayjBOWe8lAcPsVBY0txDbCKqotzF9MP0Hy9k34l2Yr3NEQVs1noKAfRtmvtf25A==}
+  '@chia1104/motoko-pi@0.1.0-beta.3':
+    resolution: {integrity: sha512-H3BDhLhIJ5heTNGOoWOjhj2t+i9pQP6Paq3h+S6umITKK/DlXTSW+gGWrV7/sc3WHu3PtqgxAe2CKrAjUJG+3Q==}
     peerDependencies:
       '@earendil-works/chord': 1.11.0
       '@earendil-works/pi-ai': 1.11.0
       '@earendil-works/pi-durable': 1.11.0
       '@earendil-works/pi-schema': 1.11.0
 
-  '@chia1104/motoko-store-postgres@0.1.0-beta.1':
-    resolution: {integrity: sha512-2dv0nUeb7GnM9nKN8uVCu4I62vLFtAutLAmeLaHMsjVkQOaTQrMEXOg5tEhPW3cdGITOLrGBpGgpjopb5fuV4Q==}
+  '@chia1104/motoko-store-postgres@0.1.0-beta.3':
+    resolution: {integrity: sha512-xob02gaiPtlwJPWDokDCCygFTlQPBspBcrrMlJbky8MUYGT+bXWPXTtM0EPiiTDq9KohAjmY6dUJd5s9bpr1gQ==}
     engines: {node: '>=22.19'}
     hasBin: true
     peerDependencies:
@@ -3319,8 +3319,8 @@ packages:
       '@electric-sql/pglite':
         optional: true
 
-  '@chia1104/motoko-wire@0.1.0-beta.1':
-    resolution: {integrity: sha512-i7gpMplikc7TFnJuie8tA01ZZfUB1GbbsjeztCBlB5yOwK3vmGI3zbvKuLpa88jSm+WoLYcOVlor72azApcAlg==}
+  '@chia1104/motoko-wire@0.1.0-beta.3':
+    resolution: {integrity: sha512-vfK0iJOAedWL8PV27fBTDOim3amzu5FWFTwwRzm5oAieqHgVlbvSAezDsqKgJyLYhVzQ+/dn5SuyzHuUCur4cg==}
 
   '@chiastack/oxlint@1.1.0':
     resolution: {integrity: sha512-QNy3jXnTOKmjnSQfMpvZEWq6R0pmROW3SvkTV2F8qzJDW67zgcWo27gkcpRQPBfeEf0if+3caqpd4ujDziqZFA==}
@@ -12297,58 +12297,58 @@ snapshots:
   '@cbor-extract/cbor-extract-win32-x64@2.2.3':
     optional: true
 
-  '@chia1104/motoko-core@0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
+  '@chia1104/motoko-core@0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
     dependencies:
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/pi-ai': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
 
-  '@chia1104/motoko-core@0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
+  '@chia1104/motoko-core@0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
     dependencies:
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/pi-ai': 1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
 
-  '@chia1104/motoko-durable@0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
+  '@chia1104/motoko-durable@0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/pi-ai': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       zod: 4.6.7
 
-  '@chia1104/motoko-durable@0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
+  '@chia1104/motoko-durable@0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/pi-ai': 1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       zod: 4.6.7
 
-  '@chia1104/motoko-pi@0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)':
+  '@chia1104/motoko-pi@0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/chord': 1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4)
       '@earendil-works/pi-ai': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       '@earendil-works/pi-durable': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       '@earendil-works/pi-schema': 1.11.0
       zod: 4.6.7
 
-  '@chia1104/motoko-pi@0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)':
+  '@chia1104/motoko-pi@0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-wire': 0.1.0-beta.1
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-wire': 0.1.0-beta.3
       '@earendil-works/chord': 1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4)
       '@earendil-works/pi-durable': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       '@earendil-works/pi-schema': 1.11.0
       zod: 4.6.7
 
-  '@chia1104/motoko-store-postgres@0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)':
+  '@chia1104/motoko-store-postgres@0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-durable': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-pi': 0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-durable': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-pi': 0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)
       '@earendil-works/chord': 1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4)
       '@earendil-works/pi-durable': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       drizzle-orm: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
@@ -12403,11 +12403,11 @@ snapshots:
       - valibot
       - zod
 
-  '@chia1104/motoko-store-postgres@0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)':
+  '@chia1104/motoko-store-postgres@0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)':
     dependencies:
-      '@chia1104/motoko-core': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-durable': 0.1.0-beta.1(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
-      '@chia1104/motoko-pi': 0.1.0-beta.1(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)
+      '@chia1104/motoko-core': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-durable': 0.1.0-beta.3(@earendil-works/pi-ai@1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))
+      '@chia1104/motoko-pi': 0.1.0-beta.3(@earendil-works/chord@1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4))(@earendil-works/pi-durable@1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-schema@1.11.0)
       '@earendil-works/chord': 1.11.0(esbuild@0.28.2)(react@19.3.1)(ws@8.23.4)
       '@earendil-works/pi-durable': 1.11.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(esbuild@0.28.2)(google-auth-library@10.9.1(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(undici@7.30.5)(ws@8.23.4)(zod@4.6.7)
       drizzle-orm: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.5.0)(pg@8.23.1)(zod@4.6.7)
@@ -12462,7 +12462,7 @@ snapshots:
       - valibot
       - zod
 
-  '@chia1104/motoko-wire@0.1.0-beta.1':
+  '@chia1104/motoko-wire@0.1.0-beta.3':
     dependencies:
       zod: 4.6.7
 

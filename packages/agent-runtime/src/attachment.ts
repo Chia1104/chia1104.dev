@@ -57,11 +57,7 @@ export const agentAttachmentSchema = z.discriminatedUnion("type", [
 export type AgentAttachmentInput = z.infer<typeof agentAttachmentInputSchema>;
 export type AgentAttachment = z.infer<typeof agentAttachmentSchema>;
 
-/** What clients show of a message; the model reads the submitted text, which holds more. */
+/** What clients show beside a message's words. */
 export const agentMessageDetailsSchema = z.object({
-  /** What the person typed. */
-  text: z.string(),
   attachments: z.array(agentAttachmentSchema).optional(),
 });
-
-export type AgentMessageDetails = z.infer<typeof agentMessageDetailsSchema>;
