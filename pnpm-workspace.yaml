@@ -68,8 +68,8 @@ catalogs:
     ollama: 0.6.4
     openai: 7.82.1
   aws:
-    "@aws-sdk/client-s3": ^3.1197.0
-    "@aws-sdk/s3-request-presigner": ^3.1197.0
+    "@aws-sdk/client-s3": ^3.1199.0
+    "@aws-sdk/s3-request-presigner": ^3.1199.0
   chiastack:
     "@chiastack/oxlint": 1.1.0
     "@chiastack/tsconfig": 2.1.2
@@ -88,11 +88,11 @@ catalogs:
     "@t3-oss/env-core": ^0.13.11
     "@t3-oss/env-nextjs": ^0.13.11
   forms:
-    "@hookform/resolvers": ^7.0.29
+    "@hookform/resolvers": ^7.1.1
     react-hook-form: ^7.94.0
   fumadocs:
     "@fumadocs/mdx-remote": 1.5.6
-    "@mdx-js/react": ^3.1.1
+    "@mdx-js/react": ^3.2.0
     "@types/mdx": ^2.0.14
     fumadocs-core: 17.0.7
     fumadocs-mdx: 16.1.7
@@ -123,7 +123,7 @@ catalogs:
     next-intl: ^4.17.5
     next-safe-action: 8.7.5
     sharp: 0.35.6
-    takumi-js: ^2.23.2
+    takumi-js: ^2.24.2
   nitro:
     nitro: 3.0.26122300
     rolldown: 1.6.0
@@ -169,7 +169,7 @@ catalogs:
     streamdown: 2.8.4
   tailwindcss:
     "@egoist/tailwindcss-icons": ^1.9.2
-    "@iconify/json": ^2.2.573
+    "@iconify/json": ^2.2.574
     "@tailwindcss/postcss": 4.3.5
     "@tailwindcss/typography": ^0.5.20
     postcss: 8.5.35
@@ -198,30 +198,30 @@ catalogs:
   tooling:
     "@manypkg/cli": ^0.25.1
     "@total-typescript/ts-reset": 0.6.1
-    "@turbo/gen": ^2.11.17
+    "@turbo/gen": ^2.11.18
     cross-env: 10.1.0
-    eslint-plugin-turbo: ^2.11.17
+    eslint-plugin-turbo: ^2.11.18
     husky: ^9.1.7
     lint-staged: ^17.7.1
     nx: ^24.2.1
     railway: 3.26.0
-    tsdown: 0.23.12
-    tsx: ^4.23.16
-    turbo: 2.11.17
+    tsdown: 0.23.13
+    tsx: ^4.23.18
+    turbo: 2.11.18
   ui:
     "@iconify/react": ^6.0.5
     "@internationalized/date": ^3.12.4
-    "@marsidev/react-turnstile": ^1.7.0
-    "@shikijs/stream": ^4.8.2
+    "@marsidev/react-turnstile": ^1.8.0
+    "@shikijs/stream": ^4.8.3
     "@types/react-google-recaptcha": ^2.1.9
     border-beam: 1.4.1
     class-variance-authority: ^0.7.1
     clsx: ^2.1.1
     cobe: ^2.2.1
     immer: ^11.2.26
-    katex: ^0.19.2
-    lucide-react: ^1.96.0
-    motion: ^15.0.3
+    katex: ^0.19.5
+    lucide-react: ^1.97.0
+    motion: ^15.0.4
     next-themes: ^0.4.6
     nuqs: ^2.10.3
     react-activity-calendar: ^3.2.7
@@ -229,7 +229,7 @@ catalogs:
     react-medium-image-zoom: ^5.4.9
     react-tweet: ^3.3.1
     schema-dts: 2.1.0
-    shiki: ^4.8.2
+    shiki: ^4.8.3
     sonner: 2.0.8
     tailwind-merge: ^3.7.3
     thinking-orbs: 0.3.2
@@ -242,12 +242,12 @@ catalogs:
     hast-util-from-html: ^2.1.0
     hast-util-to-text: ^4.0.5
     mdast-util-to-string: ^4.0.0
-    node-html-parser: ^9.0.23
+    node-html-parser: ^9.1.0
     reading-time-estimator: ^2.15.0
     rehype-katex: ^7.0.1
     remark-gfm: ^4.0.1
     remark-math: ^6.0.0
-    remark-mdx: ^3.1.1
+    remark-mdx: ^3.2.0
     remark-parse: ^11.0.0
     remark-stringify: ^11.0.0
     unified: ^11.0.5
